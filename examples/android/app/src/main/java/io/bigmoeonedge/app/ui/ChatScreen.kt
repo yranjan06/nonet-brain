@@ -664,7 +664,9 @@ private fun Composer() {
                 else -> null
             }
             val canThink = engine.ready && model != null && model.thinkCtl != "none"
-            val thinkDefault = engine.config?.value("think") != false
+            // NoNet Brain: thinking is off unless the settings turn it on. On a 6 GB phone a thinking
+            // span costs a minute or more before the answer starts (LFM2.5 always opens one).
+            val thinkDefault = engine.config?.value("think") == true
             val thinking = think ?: thinkDefault
             // The sheet is the field's edge: the field itself draws none. It has the sheet's whole
             // width, with the controls on a line below, as the web and iOS composers lay it out: on a

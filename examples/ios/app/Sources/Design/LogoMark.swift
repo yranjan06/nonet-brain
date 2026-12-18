@@ -245,6 +245,6 @@ enum LogoMark {
     static let smallShapes: [LogoShape] = []
 
     /// The wordmark: the name, and the tag line under it (empty when there is none).
-    static let name = "bigmoe"
+    static let name = "NoNet Brain"
     static let tag = ""
 }

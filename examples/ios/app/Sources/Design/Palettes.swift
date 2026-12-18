@@ -124,11 +124,50 @@ enum Palettes {
             shadow: 0x111111,
             series: [0x2450D6, 0x00879C, 0xE3A600, 0x6F6F6A, 0x6F6F6A, 0x585854]
         )
+    ),
+    PaletteSpec(
+        id: "paper",
+        dark: false,
+        tokens: PaletteTokens(
+            bg: 0xECE9E1,
+            surface: 0xF3F1EB,
+            surface2: 0xE2DED4,
+            hover: 0xE5E1D8,
+            line: 0xC9C5BB,
+            lineStrong: 0x111111,
+            text: 0x111111,
+            muted: 0x5A5750,
+            accent: 0x111111,
+            accentInk: 0x111111,
+            accentTint: 0xDCD8CE,
+            accentFill: 0x111111,
+            accentFillHover: 0x2A2A2A,
+            accentEdge: 0x111111,
+            onAccent: 0xECE9E1,
+            focus: 0x111111,
+            ok: 0x1A6E35,
+            okTint: 0xD9EDDD,
+            warn: 0x954700,
+            warnTint: 0xF6E3CC,
+            err: 0xB3261E,
+            errTint: 0xF5DAD7,
+            codeBg: 0xE2DED4,
+            shell: 0x111111,
+            shell2: 0x0A0A0A,
+            shellHi: 0x262626,
+            onShell: 0xF2F2EE,
+            onShellMuted: 0xA8A8A2,
+            bubble: 0xE2DED4,
+            onBubble: 0x111111,
+            seal: 0xF2B705,
+            shadow: 0x111111,
+            series: [0x2450D6, 0x00879C, 0xE3A600, 0x6F6F6A, 0x6F6F6A, 0x585854]
+        )
     )
     ]
 
     /// The palettes the system's light and dark appearances pick when the person chose none.
-    static let systemLight = "mist"
+    static let systemLight = "paper"
     static let systemDark = "ink"
 
     /// What a person who never chose sees: a palette's id, or "system".

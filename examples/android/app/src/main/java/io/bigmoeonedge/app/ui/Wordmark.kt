@@ -3,6 +3,6 @@ package io.bigmoeonedge.app.ui
 
 /** The wordmark beside the mark: the name, and the tag line under it. */
 object Wordmark {
-    const val NAME = "bigmoe"
+    const val NAME = "NoNet Brain"
     const val TAG = ""
 }

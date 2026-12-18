@@ -126,10 +126,49 @@ val Palettes: List<Palette> = listOf(
             series = listOf(Color(0xFF2450D6), Color(0xFF00879C), Color(0xFFE3A600), Color(0xFF6F6F6A), Color(0xFF6F6F6A), Color(0xFF585854)),
         ),
     ),
+    Palette(
+        id = "paper",
+        dark = false,
+        tokens = PaletteTokens(
+            bg = Color(0xFFECE9E1),
+            surface = Color(0xFFF3F1EB),
+            surface2 = Color(0xFFE2DED4),
+            hover = Color(0xFFE5E1D8),
+            line = Color(0xFFC9C5BB),
+            lineStrong = Color(0xFF111111),
+            text = Color(0xFF111111),
+            muted = Color(0xFF5A5750),
+            accent = Color(0xFF111111),
+            accentInk = Color(0xFF111111),
+            accentTint = Color(0xFFDCD8CE),
+            accentFill = Color(0xFF111111),
+            accentFillHover = Color(0xFF2A2A2A),
+            accentEdge = Color(0xFF111111),
+            onAccent = Color(0xFFECE9E1),
+            focus = Color(0xFF111111),
+            ok = Color(0xFF1A6E35),
+            okTint = Color(0xFFD9EDDD),
+            warn = Color(0xFF954700),
+            warnTint = Color(0xFFF6E3CC),
+            err = Color(0xFFB3261E),
+            errTint = Color(0xFFF5DAD7),
+            codeBg = Color(0xFFE2DED4),
+            shell = Color(0xFF111111),
+            shell2 = Color(0xFF0A0A0A),
+            shellHi = Color(0xFF262626),
+            onShell = Color(0xFFF2F2EE),
+            onShellMuted = Color(0xFFA8A8A2),
+            bubble = Color(0xFFE2DED4),
+            onBubble = Color(0xFF111111),
+            seal = Color(0xFFF2B705),
+            shadow = Color(0xFF111111),
+            series = listOf(Color(0xFF2450D6), Color(0xFF00879C), Color(0xFFE3A600), Color(0xFF6F6F6A), Color(0xFF6F6F6A), Color(0xFF585854)),
+        ),
+    ),
 )
 
 /** The palettes the system's light and dark appearances pick when the person chose none. */
-const val SystemLightPalette = "mist"
+const val SystemLightPalette = "paper"
 const val SystemDarkPalette = "ink"
 
 /** What a person who never chose sees: a palette's id, or "system". */

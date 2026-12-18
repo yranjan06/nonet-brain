@@ -115,4 +115,4 @@ export const LOGO = {
 };
 
 /** The wordmark: the name, and the tag line under it (empty when there is none). */
-export const WORDMARK = { name: 'bigmoe', tag: '' } as const;
+export const WORDMARK = { name: 'NoNet Brain', tag: '' } as const;

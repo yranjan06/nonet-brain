@@ -62,7 +62,7 @@ android {
     }
 
     defaultConfig {
-        applicationId 'io.bigmoeonedge.example'
+        applicationId 'io.nonetbrain.app'
         minSdk 29
         targetSdk 34
         versionCode 105
