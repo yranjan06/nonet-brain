@@ -210,7 +210,6 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text((if (planning) "Measuring this phone, then loading" else "Loading the model") + ", $elapsed s", fontSize = 13.sp)
                 }
-                if (planning) PlanProgressCard(engine.planProgress)
             }
             engine.info?.model?.let { m ->
                 // A model opened from outside the listed places has no row to carry these.

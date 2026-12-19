@@ -184,7 +184,6 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                         !engine.serverUp -> EngineDown(engine)
                         models == null -> SkeletonLine()
                         shownStep == 1 -> {
-                            SetupMachineStep(engine.plan?.takeIf { it.available && it.error.isEmpty() }, engine.info?.cpuThreads ?: 0)
                             Button(shape = Corner, colors = primaryButtonColors(), onClick = { machineSeen = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(Words.t("setup.machine.choose"))
                             }

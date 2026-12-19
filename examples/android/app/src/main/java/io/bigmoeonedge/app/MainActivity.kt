@@ -42,7 +42,6 @@ import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.engine.Engine
-import io.bigmoeonedge.app.engine.onMachine
 import io.bigmoeonedge.app.text.Words
 import io.bigmoeonedge.app.ui.ChatNav
 import io.bigmoeonedge.app.ui.BmoeTheme
@@ -53,13 +52,11 @@ import io.bigmoeonedge.app.ui.SetupScreen
 import io.bigmoeonedge.app.data.Setup
 import io.bigmoeonedge.app.ui.MetricsScreen
 import io.bigmoeonedge.app.ui.ModelsScreen
-import io.bigmoeonedge.app.ui.PlanScreen
-import io.bigmoeonedge.app.ui.SettingsScreen
 import io.bigmoeonedge.app.ui.rememberImeVisible
 
 /**
- * The app: four screens in the bar over the one engine (chat, machine, models, settings), plus metrics,
- * opened from Settings once its recording is on; each a client of bmoe-server on loopback. The server starts
+ * NoNet Brain: three screens in the bar over the one engine (chat, the engine's live figures, models),
+ * plus the first run; each a client of bmoe-server on loopback. The server starts
  * with the app (plain chat: `--chat-only`) and stays up in a foreground service; the model it
  * holds is loaded from Models.
  */
@@ -98,25 +95,17 @@ private val MachineIcon: ImageVector = ImageVector.Builder("machine", 24.dp, 24.
     }
 }.build()
 
-/**
- * A screen and the bar item that shows it as current. NoNet Brain's bar is Chat, Engine (the live
- * figures) and Models; the Wizard and Settings stay reachable from links but have no item of their own.
- */
+/** A screen and the bar item that shows it as current. NoNet Brain's bar: Chat, Engine (the live figures), Models. */
 private enum class Screen(val label: String, val icon: ImageVector?) {
     CHAT("Chat", Icons.Filled.Email),
     METRICS("Engine", MachineIcon),
     MODELS("Models", Icons.AutoMirrored.Filled.List),
-    /** The plan, shown as the machine it runs on (docs/screens.md, "Wizard (the plan)"). */
-    PLAN(Words.t("nav.plan"), null),
-    SETTINGS("Settings", null),
     /** The first run: getting a first model onto the phone. Under Models, where it would otherwise be found. */
     SETUP("Get started", null),
 }
 
 /** The bar item lit while [this] is shown. */
 private val Screen.barItem: Screen get() = when (this) {
-    Screen.PLAN -> Screen.METRICS
-    Screen.SETTINGS -> Screen.CHAT
     Screen.SETUP -> Screen.MODELS
     else -> this
 }
@@ -131,19 +120,8 @@ private val NONET_DEFAULTS: Map<String, Any> = mapOf("think" to false, "cache-mb
 @Composable
 private fun Root() {
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
-    // The setting a link points at (the Plan screen, the context warning): Settings lands on it.
-    var settingTarget by rememberSaveable { mutableStateOf("") }
-    // A setting about how this machine runs the model lives on Machine: a link to one lands on its step there.
-    var planTarget by rememberSaveable { mutableStateOf("") }
-    val openSetting = { key: String ->
-        if (Engine.state.value.params?.firstOrNull { it.key == key }?.onMachine() == true) {
-            planTarget = key
-            screen = Screen.PLAN
-        } else {
-            settingTarget = key
-            screen = Screen.SETTINGS
-        }
-    }
+    // NoNet Brain has no settings screen: a link to a setting (the context warning) opens the Engine figures.
+    val openSetting = { _: String -> screen = Screen.METRICS }
     // With nothing on the phone and nothing coming there is nothing to chat with: the first listing of
     // a launch then opens the first run instead. Once: a person who then goes to Chat stays there.
     var firstListingSeen by rememberSaveable { mutableStateOf(false) }
@@ -156,8 +134,7 @@ private fun Root() {
             screen = Screen.SETUP
         }
     }
-    // NoNet Brain does not jump to the Wizard when a measurement or a load starts: the status line
-    // shows its progress, and the Wizard stays one link away.
+    // A measurement or a load shows its progress in the status line; there is no Wizard to jump to.
     val config by remember { Engine.state.map { it.config }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     LaunchedEffect(config) {
         val c = config ?: return@LaunchedEffect
@@ -198,18 +175,10 @@ private fun Root() {
                 m,
                 ChatNav(
                     openModels = { screen = Screen.MODELS }, openSetting = openSetting,
-                    openPlan = { screen = Screen.PLAN }, openMetrics = { screen = Screen.METRICS },
+                    openPlan = { screen = Screen.METRICS }, openMetrics = { screen = Screen.METRICS },
                 ),
             )
             Screen.MODELS -> ModelsScreen(m, onOpenChat = { screen = Screen.CHAT })
-            Screen.PLAN -> PlanScreen(
-                m, onOpenSetting = openSetting, onOpenModels = { screen = Screen.MODELS },
-                target = planTarget, onLanded = { planTarget = "" },
-            )
-            Screen.SETTINGS -> SettingsScreen(
-                m, target = settingTarget, onLanded = { settingTarget = "" }, onOpenMetrics = { screen = Screen.METRICS },
-                onOpenMachine = { screen = Screen.PLAN },
-            )
             Screen.METRICS -> MetricsScreen(m, onBack = { screen = Screen.CHAT })
             Screen.SETUP -> SetupScreen(m, onOpenChat = { screen = Screen.CHAT }, onOpenModels = { screen = Screen.MODELS })
         }
