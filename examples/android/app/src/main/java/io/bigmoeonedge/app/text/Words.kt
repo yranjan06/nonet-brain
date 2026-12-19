@@ -279,6 +279,7 @@ object Words {
         "settings.theme.help" to "System follows the device: {light} by day, {dark} by night.",
         "settings.theme.ink" to "Ink",
         "settings.theme.mist" to "Mist",
+        "settings.theme.paper" to "Paper",
         "settings.theme.system" to "System",
         "settings.thisApp" to "This app",
         "settings.yours" to "Set by you",

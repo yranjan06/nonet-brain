@@ -475,6 +475,7 @@ export const en = {
   'settings.theme.system': 'System',
   'settings.theme.ink': 'Ink',
   'settings.theme.mist': 'Mist',
+  'settings.theme.paper': 'Paper',
   'settings.textSize': 'Text size',
   'settings.textSize.help': 'Makes every word on these screens larger or smaller.',
   'settings.app': 'App',
