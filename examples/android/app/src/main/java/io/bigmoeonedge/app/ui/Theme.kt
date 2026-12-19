@@ -124,16 +124,16 @@ private val UiTypography = Typography().let { t ->
 }
 
 /** The corner of every control: buttons, chips, badges, fields. Round-ended, echoing the mark's pins. */
-val Corner = RoundedCornerShape(percent = 50)
+val Corner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
 
 /** The corner of a small part: a cell of a menu, a photo's frame, an inner box. */
-val SmallCorner = RoundedCornerShape(9.dp)
+val SmallCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
 
 /** The corner of a sheet: an answer, a card, the composer, a dialog. Framed by [sheetBorder]. */
-val SheetCorner = RoundedCornerShape(14.dp)
+val SheetCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
 
 /** The person's message: a sheet's corner, in the bubble colours. */
-val BubbleCorner = RoundedCornerShape(14.dp)
+val BubbleCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
 
 /** The hairline that frames a sheet. */
 val sheetBorder: BorderStroke @Composable get() = BorderStroke(1.dp, tokens.line)

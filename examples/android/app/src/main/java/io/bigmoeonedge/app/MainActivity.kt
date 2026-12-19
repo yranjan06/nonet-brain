@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.HorizontalDivider
+import io.bigmoeonedge.app.ui.tokens
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -157,7 +160,9 @@ private fun Root() {
             // The status line sits on every screen, above the bar a thumb reaches: one place, one look.
             if (!typing) Column {
                 EngineStatusLine(onChat = screen == Screen.CHAT, onOpenModels = { screen = Screen.MODELS }, onOpenSetting = openSetting)
-                NavigationBar {
+                // The bar is paper with a hairline above it; the current screen is inverted, as on an e-reader.
+                HorizontalDivider(color = tokens.text, thickness = 1.dp)
+                NavigationBar(containerColor = tokens.bg, tonalElevation = 0.dp) {
                     Screen.values().forEach { s ->
                         val icon = s.icon ?: return@forEach
                         NavigationBarItem(
@@ -165,6 +170,10 @@ private fun Root() {
                             onClick = { screen = s },
                             icon = { Icon(icon, contentDescription = s.label) },
                             label = { Text(s.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = tokens.bg, selectedTextColor = tokens.text, indicatorColor = tokens.text,
+                                unselectedIconColor = tokens.muted, unselectedTextColor = tokens.muted,
+                            ),
                         )
                     }
                 }

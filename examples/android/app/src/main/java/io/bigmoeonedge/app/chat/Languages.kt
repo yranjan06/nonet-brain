@@ -22,17 +22,74 @@ enum class AnswerLanguage(val id: String, val label: String, val system: String,
     }
 }
 
-/** The averages of the finished answers in one language with one model: what the language switch shows. */
-data class LanguageFigures(val answers: Int, val tokS: Double, val hitPct: Double, val firstWordS: Double)
+/** One finished answer's figures, from the engine's `done` summary and the answer's own text. */
+data class AnswerFigures(val tokens: Int, val tokS: Double, val words: Int, val hitPct: Double, val firstTokenS: Double) {
+    /** Seconds spent writing the answer: its tokens at its speed. */
+    val writeS get() = if (tokS > 0) tokens / tokS else 0.0
+    /** What a reader gets: words per second of writing. Hindi takes ~2.5 tokens a word, English ~1.4. */
+    val wordsS get() = if (writeS > 0) words / writeS else 0.0
+
+    companion object {
+        /** Words as a reader counts them: runs of letters or digits, in any script. */
+        fun words(text: String): Int = Regex("[\\p{L}\\p{M}\\p{N}]+").findAll(text).count()
+
+        fun of(summary: JSONObject, text: String): AnswerFigures? {
+            val tokS = summary.optDouble("tok_s", 0.0)
+            val tokens = summary.optInt("tokens", 0)
+            if (!(tokS > 0) || tokens <= 0) return null
+            return AnswerFigures(tokens, tokS, words(text), summary.optDouble("cache_hit_pct", -1.0), summary.optDouble("ttft_s", 0.0))
+        }
+    }
+}
 
 /**
- * The figures of every finished answer, kept per model and language on the phone: the speed, how much
- * of what a word needed was already in memory, and how long the first word took. The research behind
- * the app found these differ by language (Hindi finds more of its experts in memory than English), so
- * the switch shows each language's own numbers instead of one average.
+ * All the answers in one language with one model, as totals: speeds are total tokens (or words) over
+ * total writing time, so a long answer weighs as much as its length and a short one does not swing it.
+ */
+data class LanguageFigures(
+    val answers: Int = 0,
+    val tokens: Int = 0,
+    val words: Int = 0,
+    val writeS: Double = 0.0,
+    val hitSum: Double = 0.0,
+    val hitAnswers: Int = 0,
+    val firstSum: Double = 0.0,
+) {
+    val tokS get() = if (writeS > 0) tokens / writeS else 0.0
+    val wordsS get() = if (writeS > 0) words / writeS else 0.0
+    val tokensPerWord get() = if (words > 0) tokens.toDouble() / words else 0.0
+    val hitPct get() = if (hitAnswers > 0) hitSum / hitAnswers else -1.0
+    val firstTokenS get() = if (answers > 0) firstSum / answers else 0.0
+
+    fun plus(a: AnswerFigures) = copy(
+        answers = answers + 1,
+        tokens = tokens + a.tokens,
+        words = words + a.words,
+        writeS = writeS + a.writeS,
+        hitSum = hitSum + if (a.hitPct >= 0) a.hitPct else 0.0,
+        hitAnswers = hitAnswers + if (a.hitPct >= 0) 1 else 0,
+        firstSum = firstSum + a.firstTokenS,
+    )
+
+    fun json(): JSONObject = JSONObject().put("n", answers).put("tokens", tokens).put("words", words).put("write_s", writeS)
+        .put("hit_sum", hitSum).put("hit_n", hitAnswers).put("first_sum", firstSum)
+
+    companion object {
+        fun of(o: JSONObject) = LanguageFigures(
+            o.optInt("n"), o.optInt("tokens"), o.optInt("words"), o.optDouble("write_s", 0.0),
+            o.optDouble("hit_sum", 0.0), o.optInt("hit_n"), o.optDouble("first_sum", 0.0),
+        )
+    }
+}
+
+/**
+ * The figures of every finished answer, kept per model and language on the phone. The research behind
+ * the app found they differ by language (Hindi finds more of its experts in memory than English, but
+ * spends more tokens on each word), so every language keeps its own numbers.
  */
 object LanguageStats {
     private const val FILE = "nonet_languages"
+    private const val KEY = "stats_v2"
     private val _all = MutableStateFlow<Map<String, LanguageFigures>>(emptyMap())
     val all: StateFlow<Map<String, LanguageFigures>> = _all.asStateFlow()
     private var prefs: SharedPreferences? = null
@@ -40,11 +97,8 @@ object LanguageStats {
     fun init(ctx: Context) {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         prefs = p
-        val o = runCatching { JSONObject(p.getString("stats", null) ?: "{}") }.getOrDefault(JSONObject())
-        _all.value = o.keys().asSequence().associateWith { k ->
-            val f = o.getJSONObject(k)
-            LanguageFigures(f.optInt("n"), f.optDouble("tok_s", 0.0), f.optDouble("hit", -1.0), f.optDouble("first", 0.0))
-        }
+        val o = runCatching { JSONObject(p.getString(KEY, null) ?: "{}") }.getOrDefault(JSONObject())
+        _all.value = o.keys().asSequence().associateWith { k -> LanguageFigures.of(o.getJSONObject(k)) }
     }
 
     fun language(): AnswerLanguage = AnswerLanguage.of(prefs?.getString("lang", null))
@@ -55,28 +109,25 @@ object LanguageStats {
 
     fun of(model: String, l: AnswerLanguage): LanguageFigures? = _all.value["$model|${l.id}"]
 
-    /** Adds one finished answer (the engine's `done` summary) to [model]'s figures for [l]. */
-    fun add(model: String, l: AnswerLanguage, summary: JSONObject) {
-        val tokS = summary.optDouble("tok_s", 0.0)
-        if (model.isEmpty() || !(tokS > 0)) return
-        val hit = summary.optDouble("cache_hit_pct", -1.0)
-        val first = summary.optDouble("prefill_s", 0.0)
+    /** The models that have figures, in the order they were first measured. */
+    fun models(): List<String> = _all.value.keys.map { it.substringBeforeLast('|') }.distinct()
+
+    fun add(model: String, l: AnswerLanguage, a: AnswerFigures) {
+        if (model.isEmpty()) return
         val key = "$model|${l.id}"
-        val old = _all.value[key]
-        val n = (old?.answers ?: 0) + 1
-        // A running mean: each answer counts once, the first one is the mean.
-        fun mean(prev: Double, v: Double) = if (old == null) v else prev + (v - prev) / n
-        val now = LanguageFigures(
-            answers = n,
-            tokS = mean(old?.tokS ?: 0.0, tokS),
-            hitPct = if (hit < 0) old?.hitPct ?: -1.0 else if (old == null || old.hitPct < 0) hit else mean(old.hitPct, hit),
-            firstWordS = mean(old?.firstWordS ?: 0.0, first),
-        )
-        _all.value = _all.value + (key to now)
+        _all.value = _all.value + (key to (_all.value[key] ?: LanguageFigures()).plus(a))
+        save()
+    }
+
+    /** Starts every language's figures again, for a fresh comparison. */
+    fun clear() {
+        _all.value = emptyMap()
+        save()
+    }
+
+    private fun save() {
         val o = JSONObject()
-        for ((k, f) in _all.value) {
-            o.put(k, JSONObject().put("n", f.answers).put("tok_s", f.tokS).put("hit", f.hitPct).put("first", f.firstWordS))
-        }
-        prefs?.edit()?.putString("stats", o.toString())?.apply()
+        for ((k, f) in _all.value) o.put(k, f.json())
+        prefs?.edit()?.putString(KEY, o.toString())?.apply()
     }
 }

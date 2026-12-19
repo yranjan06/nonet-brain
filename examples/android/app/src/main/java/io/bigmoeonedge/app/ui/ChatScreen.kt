@@ -1,5 +1,12 @@
 package io.bigmoeonedge.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,12 +49,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.bigmoeonedge.app.chat.AnswerFigures
 import io.bigmoeonedge.app.chat.AnswerLanguage
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.ChatItem
@@ -93,7 +103,9 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     val modelName = engine.info?.model?.name.orEmpty()
     LaunchedEffect(chat.figures.keys) {
         for ((id, f) in chat.figures) {
-            if (counted.add(id)) LanguageStats.add(modelName, askedIn, f.summary)
+            if (!counted.add(id)) continue
+            val answer = chat.items.firstOrNull { it.id == id }?.text.orEmpty()
+            AnswerFigures.of(f.summary, answer)?.let { LanguageStats.add(modelName, askedIn, it) }
         }
     }
 
@@ -170,24 +182,29 @@ private fun ModeSwitch(fastOn: Boolean, smartOn: Boolean, enabled: Boolean, onFa
 
 @Composable
 private fun SegButton(label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    // Selected is inverted, as on an e-reader; the change is a short ink fade, not a jump.
+    val bg by animateColorAsState(if (on) tokens.onShell else Color.Transparent, tween(220), label = "seg-bg")
+    val fg by animateColorAsState(if (on) tokens.shell else tokens.onShell, tween(220), label = "seg-fg")
     Box(
         Modifier
-            .background(if (on) tokens.onShell else androidx.compose.ui.graphics.Color.Transparent)
+            .background(bg)
             .clickable(enabled = enabled && !on, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (on) tokens.shell else tokens.onShell, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+        Text(label, color = fg, fontWeight = FontWeight.Medium, fontSize = 15.sp)
     }
 }
 
 /** The engine's line: the loaded model and the live speed and cache figures; a tap opens the Engine screen. */
 @Composable
 private fun EngineStrip(model: String, tokS: Double, hitPct: Double, loading: Boolean, onOpen: () -> Unit) {
+    // The live speed eases between readings instead of flickering token by token.
+    val shownTokS by animateFloatAsState(tokS.toFloat().coerceAtLeast(0f), tween(400), label = "tok-s")
     val figures = buildList {
         if (loading) add("loading…")
-        if (tokS > 0) add(String.format(Locale.US, "%.1f tok/s", tokS))
+        if (tokS > 0) add(String.format(Locale.US, "%.1f tok/s", shownTokS))
         if (hitPct >= 0) add(String.format(Locale.US, "cache %.0f%%", hitPct))
     }.joinToString(" · ")
     Row(
@@ -200,25 +217,33 @@ private fun EngineStrip(model: String, tokS: Double, hitPct: Double, loading: Bo
     }
 }
 
-/** The answer language, each button with that language's own measured speed and cache figures for this model. */
+/**
+ * The answer language, each button with that language's own figures for this model, measured on this
+ * phone: words a second (what a reader gets; Hindi spends more tokens on a word) and the share of the
+ * experts a word needed that were already in memory.
+ */
 @Composable
 private fun LanguageRow(lang: AnswerLanguage, model: String, noneYet: Boolean, onPick: (AnswerLanguage) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         AnswerLanguage.values().forEach { l ->
             val on = l == lang
             val f = LanguageStats.of(model, l)
-            val figures = f?.let { String.format(Locale.US, "%.1f tok/s · %s", it.tokS, if (it.hitPct >= 0) String.format(Locale.US, "%.0f%%", it.hitPct) else "–") }
-                ?: if (noneYet) "not measured" else "–"
+            val figures = f?.let {
+                String.format(Locale.US, "%.1f w/s · %s", it.wordsS, if (it.hitPct >= 0) String.format(Locale.US, "%.0f%%", it.hitPct) else "–")
+            } ?: if (noneYet) "not measured" else "–"
+            val bg by animateColorAsState(if (on) tokens.text else Color.Transparent, tween(220), label = "lang-bg")
+            val fg by animateColorAsState(if (on) tokens.bg else tokens.text, tween(220), label = "lang-fg")
+            val sub by animateColorAsState(if (on) tokens.bg else tokens.muted, tween(220), label = "lang-sub")
             Column(
                 Modifier.weight(1f)
                     .border(BorderStroke(1.5.dp, tokens.text), Square)
-                    .background(if (on) tokens.text else androidx.compose.ui.graphics.Color.Transparent)
+                    .background(bg)
                     .clickable { onPick(l) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(l.label, color = if (on) tokens.bg else tokens.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                Text(figures, color = if (on) tokens.bg else tokens.muted, fontFamily = MonoFont, fontSize = 10.sp, maxLines = 1)
+                Text(l.label, color = fg, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                Text(figures, color = sub, fontFamily = MonoFont, fontSize = 10.sp, maxLines = 1)
             }
         }
     }
@@ -241,6 +266,8 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
     LazyColumn(modifier.fillMaxWidth().padding(horizontal = 16.dp), state = list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Spacer(Modifier.height(8.dp)) }
         items(items, key = { it.id }) { item ->
+            // A new message fades and slides in; reordering never happens, so only appearance animates.
+            Box(Modifier.animateItem(fadeInSpec = tween(260), placementSpec = null, fadeOutSpec = null)) {
             when (item.kind) {
                 ChatItem.KIND_USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     Text(
@@ -250,6 +277,7 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
                 }
                 ChatItem.KIND_ASSISTANT -> Answer(item, figures[item.id])
                 else -> Text(item.text, fontSize = 12.sp, color = if (item.level == "error") tokens.err else tokens.muted)
+            }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
@@ -261,15 +289,20 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
     val clipboard = LocalClipboardManager.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (item.text.isEmpty() && item.streaming) Text("…", color = tokens.muted)
-        else ChatMarkdown(item.text + if (item.streaming) " ▍" else "", fontSize = 16.sp)
-        if (!item.streaming && summary != null) {
+        else ChatMarkdown(item.text, fontSize = 17.sp)
+        // While it writes, a blinking ink block where the next word lands.
+        if (item.streaming) {
+            val blink = rememberInfiniteTransition(label = "cursor")
+            val alpha by blink.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cursor-alpha")
+            Box(Modifier.size(width = 9.dp, height = 18.dp).alpha(alpha).background(tokens.text))
+        }
+        val a = summary?.let { AnswerFigures.of(it, item.text) }
+        if (!item.streaming && a != null) {
             val parts = buildList {
-                val tokS = summary.optDouble("tok_s", 0.0)
-                if (tokS > 0) add(String.format(Locale.US, "%.1f tok/s", tokS))
-                val hit = summary.optDouble("cache_hit_pct", -1.0)
-                if (hit >= 0) add(String.format(Locale.US, "cache %.0f%%", hit))
-                val first = summary.optDouble("prefill_s", 0.0)
-                if (first > 0) add(String.format(Locale.US, "first word %.0f s", first))
+                add(String.format(Locale.US, "%.1f tok/s", a.tokS))
+                if (a.words > 0) add(String.format(Locale.US, "%.1f words/s", a.wordsS))
+                if (a.hitPct >= 0) add(String.format(Locale.US, "cache %.0f%%", a.hitPct))
+                if (a.firstTokenS > 0) add(String.format(Locale.US, "first word %.0f s", a.firstTokenS))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(parts.joinToString(" · "), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.weight(1f))
