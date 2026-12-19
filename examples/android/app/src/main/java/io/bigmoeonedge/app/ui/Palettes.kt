@@ -162,7 +162,7 @@ val Palettes: List<Palette> = listOf(
             onBubble = Color(0xFF111111),
             seal = Color(0xFFF2B705),
             shadow = Color(0xFF111111),
-            series = listOf(Color(0xFF2450D6), Color(0xFF00879C), Color(0xFFE3A600), Color(0xFF6F6F6A), Color(0xFF6F6F6A), Color(0xFF585854)),
+            series = listOf(Color(0xFF2450D6), Color(0xFF00879C), Color(0xFFA86F00), Color(0xFF6F6F6A), Color(0xFF6F6F6A), Color(0xFF585854)),
         ),
     ),
 )

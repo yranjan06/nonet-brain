@@ -29,7 +29,7 @@ enum LogoMark {
         switch ink {
         case .line: return darkGround ? 0xEDEDE8 : 0x111111
         case .storage: return darkGround ? 0x5B8BFF : 0x2450D6
-        case .compute: return darkGround ? 0xF2B705 : 0xE3A600
+        case .compute: return darkGround ? 0xF2B705 : 0xA86F00
         }
     }
 

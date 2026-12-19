@@ -161,7 +161,7 @@ enum Palettes {
             onBubble: 0x111111,
             seal: 0xF2B705,
             shadow: 0x111111,
-            series: [0x2450D6, 0x00879C, 0xE3A600, 0x6F6F6A, 0x6F6F6A, 0x585854]
+            series: [0x2450D6, 0x00879C, 0xA86F00, 0x6F6F6A, 0x6F6F6A, 0x585854]
         )
     )
     ]
