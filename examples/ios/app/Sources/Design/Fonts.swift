@@ -15,17 +15,16 @@ struct Face {
 
 enum Faces {
     static let all: [Face] = [
-        Face(role: .display, name: "Onest-Bold", weight: 700, italic: false),
-        Face(role: .display, name: "Onest-ExtraBold", weight: 800, italic: false),
-        Face(role: .text, name: "Onest-Regular", weight: 400, italic: false),
-        Face(role: .text, name: "Onest-Medium", weight: 500, italic: false),
-        Face(role: .text, name: "Onest-SemiBold", weight: 600, italic: false),
-        Face(role: .text, name: "Onest-Bold", weight: 700, italic: false),
-        Face(role: .caps, name: "Onest-Medium", weight: 500, italic: false),
-        Face(role: .caps, name: "Onest-SemiBold", weight: 600, italic: false),
-        Face(role: .mono, name: "JetBrainsMono-Regular", weight: 400, italic: false),
-        Face(role: .mono, name: "JetBrainsMono-Bold", weight: 700, italic: false),
-        Face(role: .readout, name: "Doto-ExtraBold", weight: 800, italic: false)
+        Face(role: .display, name: "SpaceGrotesk-Bold", weight: 700, italic: false),
+        Face(role: .text, name: "Mukta-Regular", weight: 400, italic: false),
+        Face(role: .text, name: "Mukta-Medium", weight: 500, italic: false),
+        Face(role: .text, name: "Mukta-SemiBold", weight: 600, italic: false),
+        Face(role: .text, name: "Mukta-Bold", weight: 700, italic: false),
+        Face(role: .caps, name: "Mukta-Medium", weight: 500, italic: false),
+        Face(role: .caps, name: "Mukta-SemiBold", weight: 600, italic: false),
+        Face(role: .mono, name: "IBMPlexMono-Regular", weight: 400, italic: false),
+        Face(role: .mono, name: "IBMPlexMono-Bold", weight: 700, italic: false),
+        Face(role: .readout, name: "IBMPlexMono-Medium", weight: 500, italic: false)
     ]
 
     /// The face of a role nearest to a weight, upright or italic.

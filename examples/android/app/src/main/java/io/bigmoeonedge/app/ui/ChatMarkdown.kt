@@ -61,7 +61,8 @@ import org.intellij.markdown.ast.ASTNode
 @Composable
 fun ChatMarkdown(text: String, modifier: Modifier = Modifier, fontSize: TextUnit = 15.sp) {
     val t = tokens
-    val body = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize, lineHeight = fontSize * 1.4f, color = t.text)
+    // NoNet Brain: 1.6 line height, so Devanagari's marks above and below the line have room in a long answer.
+    val body = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize, lineHeight = fontSize * 1.6f, color = t.text)
     fun heading(scale: Float) = body.copy(fontSize = fontSize * scale, lineHeight = fontSize * scale * 1.3f, fontWeight = FontWeight.SemiBold)
     val code = CodeStyle.copy(fontSize = fontSize * 0.85f, lineHeight = fontSize * 0.85f * 1.4f, color = t.text)
 

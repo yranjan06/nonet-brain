@@ -98,7 +98,7 @@ private fun scheme(t: PaletteTokens, dark: Boolean): ColorScheme {
 }
 
 /**
- * Onest for every word: titles bold with a tight tracking, body in the text face, labels (buttons,
+ * Space Grotesk for titles, Mukta for every word (Latin and Devanagari), labels (buttons,
  * navigation, badges) the caps role in sentence case and never tracked. Sizes on a 16 sp base.
  */
 private val UiTypography = Typography().let { t ->

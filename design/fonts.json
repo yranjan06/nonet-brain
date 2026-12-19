@@ -1,16 +1,15 @@
 {
-  "about": "The faces every UI bundles, copied from design/fonts by scripts/design.py. One family, Onest, carries every word: display (titles and the wordmark, its heaviest cut), text (every word), caps (labels, the navigation, badges: sentence case, never set in tracked capitals). Onest has no italic: a UI slants text for emphasis only where a reader expects it (a chat answer). mono is for code, a path, a key, a diff, never for figures or the wordmark. readout, Doto (a dot-matrix face), is for the one large measured figure a view shows (the speed), at reading size only (2.5rem and up) and figures only: every other figure is the text face, tabular. Each platform's name for the file is given where it needs its own.",
+  "about": "The faces every UI bundles, copied from design/fonts by scripts/design.py. NoNet Brain: Mukta carries every word (text and caps), Latin and Devanagari alike, so Hindi reads as well as English. display (titles and the wordmark) is Space Grotesk Bold. mono is IBM Plex Mono, for figures, a path, a key; readout, the one large measured figure a view shows (the speed), is IBM Plex Mono Medium. Each platform's name for the file is given where it needs its own.",
   "faces": [
-    { "file": "Onest-Bold.ttf", "role": "display", "family": "Onest", "weight": 700, "style": "normal", "android": "onest_bold.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-ExtraBold.ttf", "role": "display", "family": "Onest", "weight": 800, "style": "normal", "android": "onest_extrabold.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-Regular.ttf", "role": "text", "family": "Onest", "weight": 400, "style": "normal", "android": "onest_regular.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-Medium.ttf", "role": "text", "family": "Onest", "weight": 500, "style": "normal", "android": "onest_medium.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-SemiBold.ttf", "role": "text", "family": "Onest", "weight": 600, "style": "normal", "android": "onest_semibold.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-Bold.ttf", "role": "text", "family": "Onest", "weight": 700, "style": "normal", "android": "onest_bold.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-Medium.ttf", "role": "caps", "family": "Onest", "weight": 500, "style": "normal", "android": "onest_medium.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "Onest-SemiBold.ttf", "role": "caps", "family": "Onest", "weight": 600, "style": "normal", "android": "onest_semibold.ttf", "licence": "OFL-Onest.txt" },
-    { "file": "JetBrainsMono-Regular.ttf", "role": "mono", "family": "JetBrains Mono", "weight": 400, "style": "normal", "android": "jetbrains_mono_regular.ttf", "licence": "OFL-JetBrainsMono.txt" },
-    { "file": "JetBrainsMono-Bold.ttf", "role": "mono", "family": "JetBrains Mono", "weight": 700, "style": "normal", "android": "jetbrains_mono_bold.ttf", "licence": "OFL-JetBrainsMono.txt" },
-    { "file": "Doto-ExtraBold.ttf", "role": "readout", "family": "Doto", "weight": 800, "style": "normal", "android": "doto_extrabold.ttf", "licence": "OFL-Doto.txt" }
+    { "file": "SpaceGrotesk-Bold.ttf", "role": "display", "family": "Space Grotesk", "weight": 700, "style": "normal", "android": "space_grotesk_bold.ttf", "licence": "OFL-SpaceGrotesk.txt" },
+    { "file": "Mukta-Regular.ttf", "role": "text", "family": "Mukta", "weight": 400, "style": "normal", "android": "mukta_regular.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "Mukta-Medium.ttf", "role": "text", "family": "Mukta", "weight": 500, "style": "normal", "android": "mukta_medium.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "Mukta-SemiBold.ttf", "role": "text", "family": "Mukta", "weight": 600, "style": "normal", "android": "mukta_semibold.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "Mukta-Bold.ttf", "role": "text", "family": "Mukta", "weight": 700, "style": "normal", "android": "mukta_bold.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "Mukta-Medium.ttf", "role": "caps", "family": "Mukta", "weight": 500, "style": "normal", "android": "mukta_medium.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "Mukta-SemiBold.ttf", "role": "caps", "family": "Mukta", "weight": 600, "style": "normal", "android": "mukta_semibold.ttf", "licence": "OFL-Mukta.txt" },
+    { "file": "IBMPlexMono-Regular.ttf", "role": "mono", "family": "IBM Plex Mono", "weight": 400, "style": "normal", "android": "ibm_plex_mono_regular.ttf", "licence": "OFL-IBMPlexMono.txt" },
+    { "file": "IBMPlexMono-Bold.ttf", "role": "mono", "family": "IBM Plex Mono", "weight": 700, "style": "normal", "android": "ibm_plex_mono_bold.ttf", "licence": "OFL-IBMPlexMono.txt" },
+    { "file": "IBMPlexMono-Medium.ttf", "role": "readout", "family": "IBM Plex Mono", "weight": 500, "style": "normal", "android": "ibm_plex_mono_medium.ttf", "licence": "OFL-IBMPlexMono.txt" }
   ]
 }
