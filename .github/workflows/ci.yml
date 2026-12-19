@@ -353,7 +353,7 @@ jobs:
         run: |
           jni=examples/android/app/src/main/jniLibs/arm64-v8a
           mkdir -p "$jni"
-          cp build-android/bin/bmoe-cli "$jni/libbmoe-cli.so"
+          # NoNet Brain: the app starts bmoe-server only, so bmoe-cli is not shipped.
           cp build-android/bin/bmoe-server "$jni/libbmoe-server.so"
           # Everything the build put beside the engine: ggml, llama and one module per backend. The
           # OpenCL module's link-time libOpenCL.so stays behind: on the phone it resolves to the
@@ -361,6 +361,8 @@ jobs:
           cp build-android/bin/libggml*.so build-android/bin/libllama*.so build-android/bin/libmtmd*.so "$jni/"
           # bmoe-cli links the c++_shared STL; ship its runtime from the NDK sysroot.
           cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$jni/"
+          # NoNet Brain: drop the debug sections (most of each library's size); the code is unchanged.
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$jni"/*.so
           ls -la "$jni"
       - name: Build debug APK (dev flavor — sideloaded, all-files access)
         working-directory: examples/android

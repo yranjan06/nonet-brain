@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -99,24 +98,35 @@ private val MachineIcon: ImageVector = ImageVector.Builder("machine", 24.dp, 24.
     }
 }.build()
 
-/** A screen and the bar item that shows it as current: Metrics has no item of its own, it sits under Settings. */
+/**
+ * A screen and the bar item that shows it as current. NoNet Brain's bar is Chat, Engine (the live
+ * figures) and Models; the Wizard and Settings stay reachable from links but have no item of their own.
+ */
 private enum class Screen(val label: String, val icon: ImageVector?) {
     CHAT("Chat", Icons.Filled.Email),
-    /** The plan, shown as the machine it runs on (docs/screens.md, "Wizard (the plan)"). */
-    PLAN(Words.t("nav.plan"), MachineIcon),
+    METRICS("Engine", MachineIcon),
     MODELS("Models", Icons.AutoMirrored.Filled.List),
-    SETTINGS("Settings", Icons.Filled.Settings),
-    METRICS("Metrics", null),
+    /** The plan, shown as the machine it runs on (docs/screens.md, "Wizard (the plan)"). */
+    PLAN(Words.t("nav.plan"), null),
+    SETTINGS("Settings", null),
     /** The first run: getting a first model onto the phone. Under Models, where it would otherwise be found. */
     SETUP("Get started", null),
 }
 
 /** The bar item lit while [this] is shown. */
 private val Screen.barItem: Screen get() = when (this) {
-    Screen.METRICS -> Screen.SETTINGS
+    Screen.PLAN -> Screen.METRICS
+    Screen.SETTINGS -> Screen.CHAT
     Screen.SETUP -> Screen.MODELS
     else -> this
 }
+
+/**
+ * The defaults NoNet Brain was measured with on a 6 GB phone with two big cores: no thinking span (it
+ * delays every answer by a minute or more), a 1500 MiB expert cache, two compute threads. Each is set
+ * once, and never over a value the person set themselves.
+ */
+private val NONET_DEFAULTS: Map<String, Any> = mapOf("think" to false, "cache-mb" to 1500, "threads" to 2)
 
 @Composable
 private fun Root() {
@@ -146,15 +156,13 @@ private fun Root() {
             screen = Screen.SETUP
         }
     }
-    // A measurement or a load that starts, from any screen or client, opens the Wizard, where its
-    // progress and the plan it runs on are shown (as on every UI). The first run keeps its own steps.
-    val starts by remember { Engine.state.map { it.starts }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
-    // Only a start seen after this screen was composed: one counted before (a rotation, a return to
-    // the app) has already been shown.
-    var startsSeen by rememberSaveable { mutableStateOf(Engine.state.value.starts) }
-    LaunchedEffect(starts) {
-        if (starts > startsSeen && screen != Screen.SETUP) screen = Screen.PLAN
-        startsSeen = starts
+    // NoNet Brain does not jump to the Wizard when a measurement or a load starts: the status line
+    // shows its progress, and the Wizard stays one link away.
+    val config by remember { Engine.state.map { it.config }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+    LaunchedEffect(config) {
+        val c = config ?: return@LaunchedEffect
+        val missing = NONET_DEFAULTS.filterKeys { it !in c.userKeys }
+        if (missing.isNotEmpty()) Engine.setConfig(missing)
     }
     // While the keyboard is up the window is resized above it, and the bars would ride on top of it,
     // taking the room the field being typed into needs (and covering a screen's own button). Nobody
@@ -202,7 +210,7 @@ private fun Root() {
                 m, target = settingTarget, onLanded = { settingTarget = "" }, onOpenMetrics = { screen = Screen.METRICS },
                 onOpenMachine = { screen = Screen.PLAN },
             )
-            Screen.METRICS -> MetricsScreen(m, onBack = { screen = Screen.SETTINGS })
+            Screen.METRICS -> MetricsScreen(m, onBack = { screen = Screen.CHAT })
             Screen.SETUP -> SetupScreen(m, onOpenChat = { screen = Screen.CHAT }, onOpenModels = { screen = Screen.MODELS })
         }
     }
