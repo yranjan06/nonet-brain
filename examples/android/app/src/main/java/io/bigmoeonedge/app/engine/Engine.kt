@@ -8,12 +8,6 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.data.CatalogEntry
-import io.bigmoeonedge.app.data.DiscoveredModel
-import io.bigmoeonedge.app.data.HfFacts
-import io.bigmoeonedge.app.data.HfModels
-import io.bigmoeonedge.app.data.HfSearch
-import io.bigmoeonedge.app.data.hfSearchBody
-import io.bigmoeonedge.app.data.hfRequestBody
 import io.bigmoeonedge.app.data.ModelCheck
 import io.bigmoeonedge.app.data.Telemetry
 import io.bigmoeonedge.app.data.applyDone
@@ -970,56 +964,10 @@ object Engine {
     suspend fun toggleCompanion(m: LocalModel): Result<Unit> =
         (if (m.chosen) setConfig(emptyMap(), listOf(m.settingKey)) else setConfig(mapOf(m.settingKey to m.path))).map { refreshModels() }
 
-    // ── a model from a Hugging Face repository (data/HfRepo.kt) ──
-    suspend fun hfSearch(query: String, token: String): Result<HfSearch> = withContext(Dispatchers.IO) {
-        catching { HfSearch.of(api.hfSearch(hfSearchBody(query, token))) }
-    }
-
-    suspend fun hfModels(repo: String, token: String): Result<HfModels> = withContext(Dispatchers.IO) {
-        catching { HfModels.of(api.hfModels(hfRequestBody(repo, token = token))) }
-    }
-
-    suspend fun hfInspect(repo: String, name: String, token: String, projector: Boolean): Result<HfFacts> = withContext(Dispatchers.IO) {
-        catching { HfFacts.of(api.hfInspect(hfRequestBody(repo, name, token, projector))) }
-    }
-
     /** The server's check of a catalog entry on this phone (data/ModelCheck.kt). */
     suspend fun inspectEntry(id: String): Result<ModelCheck> = withContext(Dispatchers.IO) {
         catching { ModelCheck.of(api.inspectEntry(id)) }
     }
-
-    /** The models the server found at its sources (`GET /api/discover`, data/Advisor.kt). */
-    suspend fun discover(): Result<List<DiscoveredModel>> = withContext(Dispatchers.IO) {
-        catching { DiscoveredModel.list(api.discover()) }
-    }
-
-    /**
-     * A discovered model as a catalog entry at the commit it was found at, as the variant [name] (the
-     * one the check picked); answers its id, for the download every entry gets. Without a projector: the
-     * size and the speed its row shows are the model's alone.
-     */
-    suspend fun discoverAdd(m: DiscoveredModel, name: String): Result<String> = hfAdd("${m.repo}/tree/${m.revision}", name, "", projector = false)
-
-    /** Adds the model to the catalog and answers its id; the models list is refreshed so the entry shows. */
-    suspend fun hfAdd(repo: String, name: String, token: String, projector: Boolean = true): Result<String> = withContext(Dispatchers.IO) {
-        catching { api.hfAdd(hfRequestBody(repo, name, token, projector)).getString("id") }.also { refreshModels() }
-    }
-
-    /**
-     * A direct link to a gguf, made a catalog entry by the server (`POST /api/models/url`): the
-     * entry is answered from the refreshed list, for the app to download its `files` as it does
-     * every entry's.
-     */
-    suspend fun addUrl(url: String): Result<CatalogEntry> = withContext(Dispatchers.IO) {
-        catching {
-            val id = api.addUrl(url.trim()).getString("id")
-            refreshModels()
-            _state.value.models?.catalog?.firstOrNull { it.id == id } ?: error("the server made entry $id but does not list it")
-        }
-    }
-
-    /** The release feed, read by the server when a person taps the button (docs/screens.md, "Updates"). */
-    suspend fun checkUpdate(): Result<UpdateInfo> = withContext(Dispatchers.IO) { catching { UpdateInfo.of(api.update()) } }
 
     /** A model in the server's models directory, deleted by the server by its listed name (every file of a set). */
     suspend fun deleteLocal(name: String): Result<Unit> = withContext(Dispatchers.IO) {
