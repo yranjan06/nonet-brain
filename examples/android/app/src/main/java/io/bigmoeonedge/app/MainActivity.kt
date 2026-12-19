@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.text.Words
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
             requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         Chat.init(this)
+        LanguageStats.init(this)
         Engine.start(this)
         setContent {
             val theme by AppPrefs.theme(this).collectAsStateWithLifecycle()
