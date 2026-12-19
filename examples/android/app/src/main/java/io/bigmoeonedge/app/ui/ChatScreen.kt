@@ -228,7 +228,16 @@ private fun LanguageRow(lang: AnswerLanguage, model: String, noneYet: Boolean, o
 @Composable
 private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONObject>, modifier: Modifier) {
     val list = rememberLazyListState()
-    LaunchedEffect(items.size, items.lastOrNull()?.text?.length) { if (items.isNotEmpty()) list.scrollToItem(items.size - 1) }
+    // Follow the answer as it grows, to the very end of the list (the spacer after the last item), but
+    // only while the person is at the bottom: one who scrolled up to read is left where they are, and
+    // is followed again once they come back down.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) follow = false else if (!list.canScrollForward) follow = true }
+    LaunchedEffect(items.size, items.lastOrNull()?.text?.length) {
+        if (items.isNotEmpty() && follow) list.scrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
+    }
+    // A new message from the person always brings the end into view.
+    LaunchedEffect(items.count { it.kind == ChatItem.KIND_USER }) { follow = true }
     LazyColumn(modifier.fillMaxWidth().padding(horizontal = 16.dp), state = list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Spacer(Modifier.height(8.dp)) }
         items(items, key = { it.id }) { item ->
