@@ -906,9 +906,6 @@ object Engine {
             }
         }
 
-    suspend fun setAutoPlan(on: Boolean): Result<ConfigState> = withContext(Dispatchers.IO) {
-        catching { ConfigState.of(api.updateConfig(JSONObject(), emptyList(), on)).also { c -> _state.update { it.copy(config = c) } } }
-    }
 
     /** The plan in force or the last one held (never a measurement), or a new measurement. */
     /** The plan held, without measuring; skipped while a measurement runs, which answers instead. */
@@ -960,9 +957,6 @@ object Engine {
         }
     }
 
-    /** Uses a companion file that is used only where it is chosen, or stops using it: the next load reads it. */
-    suspend fun toggleCompanion(m: LocalModel): Result<Unit> =
-        (if (m.chosen) setConfig(emptyMap(), listOf(m.settingKey)) else setConfig(mapOf(m.settingKey to m.path))).map { refreshModels() }
 
     /** The server's check of a catalog entry on this phone (data/ModelCheck.kt). */
     suspend fun inspectEntry(id: String): Result<ModelCheck> = withContext(Dispatchers.IO) {

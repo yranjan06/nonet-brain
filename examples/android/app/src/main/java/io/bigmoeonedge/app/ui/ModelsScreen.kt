@@ -242,27 +242,8 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
     }
 }
 
-/** The listing's name for a model the server's own directory holds (`folder/name`), or null elsewhere. */
-private fun serverDeleteName(m: LocalModel, modelsDir: String): String? =
-    if (m.dir == modelsDir) (if (m.folder.isNotEmpty()) "${m.folder}/${m.name}" else m.name) else null
 
-@Composable
-private fun Section(title: String) {
-    Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-}
 
-/** Numbered steps, one line each. */
-@Composable
-fun Steps(lines: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        lines.forEachIndexed { i, s ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                Text(s, fontSize = 13.sp)
-            }
-        }
-    }
-}
 
 @Composable
 private fun stateColour(s: RowState) = when (s) {

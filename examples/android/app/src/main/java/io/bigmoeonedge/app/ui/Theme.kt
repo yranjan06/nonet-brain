@@ -189,10 +189,6 @@ val CodeStyle: TextStyle @Composable get() = TextStyle(fontFamily = MonoFont, fo
 @Composable
 fun primaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(containerColor = tokens.accentFill, contentColor = tokens.onAccent)
 
-/** Send's colours: the same as [primaryButtonColors], for an icon button. */
-@Composable
-fun primaryIconButtonColors(): IconButtonColors =
-    IconButtonDefaults.filledIconButtonColors(containerColor = tokens.accentFill, contentColor = tokens.onAccent)
 
 /** Every top app bar: the shell, with its words and icons in on-shell. */
 @OptIn(ExperimentalMaterial3Api::class)

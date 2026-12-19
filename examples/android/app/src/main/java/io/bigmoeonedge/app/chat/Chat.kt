@@ -268,24 +268,6 @@ object Chat {
         }
     }
 
-    /**
-     * Drop [item] (the person's message) and everything after it, then send [text] in its place,
-     * with [images]: the ones it carried, unchanged, since an edit changes what was asked and not
-     * what was shown.
-     */
-    fun editAndResend(item: String, text: String, images: List<String> = emptyList()) {
-        val open = _state.value.open ?: return
-        val t = text.trim()
-        if ((t.isEmpty() && images.isEmpty()) || _state.value.running || !canSend()) return
-        _state.update { s -> s.copy(items = ItemReducer.before(s.items, item), error = null, errorCode = "") }
-        scope.launch { catching { Engine.api().editMessage(open.id, item, t, images) }.onFailure { fail(it); reopen(open.id) } }
-    }
-
-    /** Answer again: the last question, resent as it was, images included, as the web UI does. */
-    fun answerAgain() {
-        val last = ItemReducer.lastUser(_state.value.items) ?: return
-        editAndResend(last.id, last.text, last.images)
-    }
 
     fun stop() {
         val open = _state.value.open ?: return

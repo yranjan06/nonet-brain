@@ -60,9 +60,6 @@ internal class Csv(
         return rows.map { row -> row.getOrNull(i)?.toFloatOrNull()?.takeUnless { sentinel && it == -1f } }
     }
 
-    /** Columns worth plotting: numeric, and not an axis or a label. */
-    fun plottable(): List<String> =
-        header.filter { it !in setOf("step", "steps", "turn") && column(it)?.any { v -> v != null } == true }
 
     companion object {
         // Columns where -1 means "not sampled", not a value. See column().
