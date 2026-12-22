@@ -71,6 +71,10 @@ import io.bigmoeonedge.app.data.liveTokensPerSecond
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.engine.LocalModel
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 /** Where the chat sends the person: the other screens. */
@@ -120,20 +124,54 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         fast != null && loadedPath == fast.path -> false
         else -> null
     }
+    // The model last loaded, so a question asked after the engine freed it (idle for a while) loads it
+    // again instead of leaving a grey Send button that looks stuck.
+    var lastPath by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(loadedPath) { if (loadedPath != null) lastPath = loadedPath }
+    // Why the chat on screen is a new one, when the app started it (another language or model).
+    var fresh by remember { mutableStateOf<String?>(null) }
+    var reloading by remember { mutableStateOf(false) }
+
+    /** Load [path], starting a new chat first when one is going: a chat keeps the model it began with. */
+    fun loadModel(path: String, label: String) {
+        if (chat.items.isNotEmpty()) {
+            Chat.newConversation()
+            fresh = "NEW CHAT · $label · A CHAT KEEPS ONE MODEL"
+        }
+        scope.launch { Engine.load(path) }
+    }
 
     fun send() {
         val prompt = text.trim()
-        if (prompt.isEmpty() || chat.running) return
+        if (prompt.isEmpty() || chat.running || reloading) return
         val l = lang
         LanguageStats.askedIn = l
         // A conversation keeps one language, asked for in its system prompt. Asking in another language
         // once it has answers starts a new conversation: the model keeps to the language its earlier
         // answers are in, and a changed system prompt makes the engine read the whole history again.
         val go = { Chat.send(prompt, think = false) { ok -> if (ok) text = "" } }
-        if (chat.system == l.system) go()
-        else {
-            if (chat.items.isNotEmpty()) Chat.newConversation()
-            Chat.setSystem(l.system) { ok -> if (ok) go() }
+        val ask = {
+            if (chat.system == l.system) go()
+            else {
+                if (chat.items.isNotEmpty()) {
+                    Chat.newConversation()
+                    fresh = "NEW CHAT · ${l.name} · A CHAT KEEPS ONE LANGUAGE"
+                }
+                Chat.setSystem(l.system) { ok -> if (ok) go() }
+            }
+        }
+        val path = lastPath
+        if (engine.info?.model == null && path != null) {
+            // The engine freed the model while idle: load it again, then ask.
+            reloading = true
+            scope.launch {
+                Engine.load(path)
+                withTimeoutOrNull(RELOAD_WAIT_MS) { Engine.state.first { it.info?.ready == true && it.info?.model?.path == path } }
+                reloading = false
+                if (Engine.current.info?.model?.path == path) ask()
+            }
+        } else {
+            ask()
         }
     }
 
@@ -144,13 +182,27 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
             BraunSwitch(
                 left = "FAST", right = "SMART", rightOn = smartOn,
                 enabled = !engine.loading && !chat.running,
-                onLeft = { if (fast == null) nav.openModels() else scope.launch { Engine.load(fast.path) } },
-                onRight = { if (smart == null) nav.openModels() else scope.launch { Engine.load(smart.path) } },
+                onLeft = { if (fast == null) nav.openModels() else loadModel(fast.path, "FAST") },
+                onRight = { if (smart == null) nav.openModels() else loadModel(smart.path, "SMART") },
             )
-            IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = "New chat", tint = tokens.text) }
+            // A labelled button, not a bare +: it starts a new chat (the model then reads nothing old).
+            Text(
+                "NEW", style = PanelLabel, color = tokens.text, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 4.dp).border(BorderStroke(1.dp, tokens.lineStrong), Corner)
+                    .clickable(enabled = !chat.running, role = Role.Button, onClickLabel = "Start a new chat") { Chat.newConversation(); fresh = null }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         }
-        LivePanel(engine.live, modelName, engine.loading, chat.running, chat.prefill, nav.openMetrics)
+        LivePanel(engine.live, modelName, engine.loading || reloading, chat.running, chat.prefill, nav.openMetrics)
         LanguageSlider(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
+        // The small model cannot write Hindi (measured: it loops on nonsense); say so where it is chosen.
+        if (smartOn == false && lang != AnswerLanguage.ENGLISH) {
+            Text(
+                "Fast (350M) writes Hindi and Hinglish poorly. For ${lang.label}, switch to Smart.",
+                fontSize = 12.sp, lineHeight = 16.sp, color = tokens.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
+        }
+        fresh?.takeIf { chat.items.size <= 2 }?.let { Text(it, style = PanelLabel, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         // With no model loaded, the status line above the bar says so and offers Models: not repeated here.
         if (chat.items.isEmpty()) {
             Ask(Modifier.weight(1f)) { text = it }
@@ -167,7 +219,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
             text = text,
             placeholder = lang.placeholder,
             running = chat.running,
-            canSend = engine.info?.model != null && !engine.loading,
+            canSend = (engine.info?.model != null || lastPath != null) && !engine.loading && !reloading,
             onText = { text = it },
             onSend = ::send,
             onStop = { Chat.stop() },
@@ -184,12 +236,16 @@ private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, load
     // Before the first word the engine reads the prompt; on a phone a long conversation takes minutes,
     // so the panel shows how far it has read instead of sitting still (it looked frozen).
     val reading = live && prefill != null && prefill.reading
+    val since = remember(prefill?.total, prefill?.cached) { System.currentTimeMillis() }
+    val seconds by produceState(0, since, reading) {
+        while (reading) { value = ((System.currentTimeMillis() - since) / 1000).toInt(); delay(1000) }
+    }
     if (reading) {
         val todo = (prefill!!.total - prefill.cached).coerceAtLeast(1)
         PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
             Text(model.removeSuffix(".gguf"), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.text, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("READING · ${prefill.processed} / $todo TOKENS", style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("READING · ${seconds} s · ${prefill.processed} / $todo TOKENS", style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveDot(true)
                     Text("LIVE", style = PanelLabel, color = tokens.text)
@@ -400,6 +456,9 @@ private fun Thinking(reasoning: String, live: Boolean) {
         else if (open) Text(reasoning.trim(), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted)
     }
 }
+
+/** How long a question waits for the model it reloads: Smart loads in about a minute on a 6 GB phone. */
+private const val RELOAD_WAIT_MS = 180_000L
 
 /** How much of the newest reasoning shows while it streams: a few lines, not the whole trace. */
 private const val LIVE_CHARS = 360

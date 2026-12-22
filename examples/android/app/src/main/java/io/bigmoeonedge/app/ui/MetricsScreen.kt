@@ -103,18 +103,25 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("BY LANGUAGE · MEASURED ON THIS PHONE", style = PanelLabel)
-            val models = stats.keys.map { it.substringBeforeLast('|') }.distinct()
-            if (models.isEmpty()) {
-                Text("No answers yet. Ask the same question in Hindi, Hinglish and English to compare them.", fontSize = 14.sp, color = tokens.muted)
+            // Every model on the phone gets its table, measured or not, so Fast and Smart always sit side by
+            // side (figures are lost with an uninstall; an empty table says "not measured yet", not "gone").
+            val measured = stats.keys.map { it.substringBeforeLast('|') }.distinct()
+            val onPhone = engine.models?.local.orEmpty().filter { it.role == "model" || it.role.isEmpty() }.map { it.name }
+            val models = (measured + onPhone).map { it.removeSuffix(".gguf") }.distinct()
+            if (measured.isEmpty()) {
+                Text("No answers yet. Ask the same question in Hindi, Hinglish and English, with Fast and with Smart, to compare them.", fontSize = 14.sp, color = tokens.muted)
             }
-            models.forEach { m -> LanguageTable(m, AnswerLanguage.values().map { it to stats["$m|${it.id}"] }) }
+            models.forEach { m ->
+                val key = measured.firstOrNull { it.removeSuffix(".gguf") == m } ?: m
+                LanguageTable(m, AnswerLanguage.values().map { it to stats["$key|${it.id}"] })
+            }
             Text(
                 "tok/s is the engine's speed. words/s is what a reader gets: Hindi spends about 2.5 tokens on a word, " +
                     "English about 1.4. cache is the share of the experts a word needed that were already in memory. " +
                     "first word is the time to the first token. Speeds are totals over totals, so long answers count by their length.",
                 fontSize = 12.sp, lineHeight = 17.sp, color = tokens.muted,
             )
-            if (models.isNotEmpty()) TextButton(onClick = { LanguageStats.clear() }) { Text("Start the figures again", color = tokens.text) }
+            if (measured.isNotEmpty()) TextButton(onClick = { LanguageStats.clear() }) { Text("Start the figures again", color = tokens.text) }
         }
     }
 }
