@@ -66,6 +66,7 @@ import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.ChatItem
 import io.bigmoeonedge.app.chat.LanguageFigures
 import io.bigmoeonedge.app.chat.LanguageStats
+import io.bigmoeonedge.app.chat.Prefill
 import io.bigmoeonedge.app.data.liveTokensPerSecond
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.engine.LocalModel
@@ -125,9 +126,10 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         if (prompt.isEmpty() || chat.running) return
         val l = lang
         LanguageStats.askedIn = l
-        // The language is asked for in the conversation's own system prompt, set before the message goes.
-        val go = { Chat.send(prompt, think = false) { ok -> if (ok) text = "" } }
-        if (chat.system != l.system) Chat.setSystem(l.system) { ok -> if (ok) go() } else go()
+        // The language travels with the message (AnswerLanguage.ask); the system prompt stays the same,
+        // so a switch costs no re-reading of the conversation. Older conversations move to it once.
+        val go = { Chat.send(l.ask(prompt), think = false) { ok -> if (ok) text = "" } }
+        if (chat.system != AnswerLanguage.SYSTEM) Chat.setSystem(AnswerLanguage.SYSTEM) { ok -> if (ok) go() } else go()
     }
 
     Column(modifier.fillMaxSize().background(tokens.bg).statusBarsPadding()) {
@@ -142,7 +144,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
             )
             IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = "New chat", tint = tokens.text) }
         }
-        LivePanel(engine.live, modelName, engine.loading, chat.running, nav.openMetrics)
+        LivePanel(engine.live, modelName, engine.loading, chat.running, chat.prefill, nav.openMetrics)
         LanguageSlider(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
         // With no model loaded, the status line above the bar says so and offers Models: not repeated here.
         if (chat.items.isEmpty()) {
@@ -173,7 +175,31 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
  * what a token read from flash. Tapping it opens the Engine screen.
  */
 @Composable
-private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, loading: Boolean, live: Boolean, onOpen: () -> Unit) {
+private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, loading: Boolean, live: Boolean, prefill: Prefill?, onOpen: () -> Unit) {
+    // Before the first word the engine reads the prompt; on a phone a long conversation takes minutes,
+    // so the panel shows how far it has read instead of sitting still (it looked frozen).
+    val reading = live && prefill != null && prefill.reading
+    if (reading) {
+        val todo = (prefill!!.total - prefill.cached).coerceAtLeast(1)
+        PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("READING · ${prefill.processed} / $todo TOKENS", style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LiveDot(true)
+                    Text("LIVE", style = PanelLabel, color = tokens.text)
+                }
+            }
+            ProgressTicks(prefill.share)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    Text("${(prefill.share * 100).toInt()}%", style = numeral(44), color = tokens.text)
+                    Text("read", fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Figure(if (prefill.cached > 0) "${prefill.cached}" else "0", "already held", alignEnd = true)
+            }
+        }
+        return
+    }
     val us = Locale.US
     val streamed = t.recentReadMib.any { it > 0 }
     val tokS = if (live) t.liveTokensPerSecond() else t.avgTokensPerSecond
@@ -299,7 +325,7 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
                 when (item.kind) {
                     ChatItem.KIND_USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                         Text(
-                            item.text, fontSize = 15.sp, lineHeight = 22.sp, color = tokens.text,
+                            AnswerLanguage.shown(item.text), fontSize = 15.sp, lineHeight = 22.sp, color = tokens.text,
                             modifier = Modifier.widthIn(max = 290.dp).border(BorderStroke(1.dp, tokens.lineStrong), BubbleCorner).padding(horizontal = 14.dp, vertical = 10.dp),
                         )
                     }

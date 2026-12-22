@@ -142,6 +142,31 @@ fun TokenTicks(reads: List<Double>, live: Boolean, modifier: Modifier = Modifier
 }
 
 /**
+ * How far the engine has read the prompt, as the same row of ticks: inked up to [share], the leading
+ * tick red, the rest faint.
+ */
+@Composable
+fun ProgressTicks(share: Float, modifier: Modifier = Modifier, count: Int = 32, height: Dp = 26.dp) {
+    val ink = tokens.text
+    val faint = tokens.line
+    val red = LiveRed
+    val done = (share.coerceIn(0f, 1f) * count).toInt()
+    Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = "Read ${(share * 100).toInt()} percent of the prompt" }) {
+        val step = size.width / count
+        val w = 3.dp.toPx()
+        for (i in 0 until count) {
+            val x = step * i + (step - w) / 2
+            val (h, c) = when {
+                i < done -> 16.dp.toPx() to ink
+                i == done -> size.height to red
+                else -> 5.dp.toPx() to faint
+            }
+            drawRect(c, topLeft = Offset(x, size.height - h), size = androidx.compose.ui.geometry.Size(w, h))
+        }
+    }
+}
+
+/**
  * A dial of ticks round a 0..[max] scale, inked up to [value], with a red point at the value and
  * [center] in the middle (the figure itself). [description] says the reading for a screen reader.
  */
