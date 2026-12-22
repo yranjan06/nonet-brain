@@ -67,9 +67,6 @@ fun StatusLogo(mood: Mood, size: Dp, modifier: Modifier = Modifier) {
     Image(painterResource(face), contentDescription = null, modifier = modifier.size(size).graphicsLayer { alpha = breath?.value ?: 1f })
 }
 
-/** The status's words: muted, or warn-coloured when something needs the person. */
-@Composable
-fun statusColour(mood: Mood): Color = if (mood == Mood.ALERT) tokens.warn else tokens.muted
 
 /** The system's "remove animations": Moe then neither breathes nor blinks. */
 @Composable

@@ -1,0 +1,31 @@
+name: app-check
+
+# A quick check of the Android app alone: compile the Kotlin and run its unit tests, without building
+# the engine (no NDK, no submodules). About five minutes, so an app change can be checked before the
+# full APK build in ci.yml.
+on:
+  push:
+    branches-ignore: [ main ]
+    paths: [ 'examples/android/**', 'catalog/**', '.github/workflows/app-check.yml' ]
+  workflow_dispatch: {}
+
+concurrency:
+  group: app-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile the app and run its unit tests
+        working-directory: examples/android
+        run: ./gradlew compileDevDebugKotlin testDevDebugUnitTest --no-daemon

@@ -21,14 +21,12 @@ object AppPrefs {
 
     /** Let the server listen on every interface, with the key, so other devices can use it. */
     fun shareOnNetwork(ctx: Context): Boolean = prefs(ctx).getBoolean("share", false)
-    fun setShareOnNetwork(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("share", on).apply()
 
     /**
      * The port the person chose for the server, 0 for the server's own default. A preference, not a
      * promise: the server moves past it when another program holds it (engine/ListenPort.kt).
      */
     fun port(ctx: Context): Int = prefs(ctx).getInt("port", 0)
-    fun setPort(ctx: Context, port: Int) = prefs(ctx).edit().putInt("port", port).apply()
 
     /**
      * The key clients send as a bearer token when the server is shared. Generated once per install,
@@ -81,11 +79,6 @@ object AppPrefs {
             if (stored != null && stored != theme.value) prefs(ctx).edit().putString("theme", theme.value).apply()
         }
         return theme
-    }
-    fun setTheme(ctx: Context, value: String) {
-        val v = themeOf(value)
-        prefs(ctx).edit().putString("theme", v).apply()
-        theme.value = v
     }
 
     /** The load whose context warning was dismissed on this phone, or "": one at a time is enough. */

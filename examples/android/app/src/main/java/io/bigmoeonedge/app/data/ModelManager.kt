@@ -62,13 +62,4 @@ object ModelManager {
     fun serverPath(ctx: Context): String =
         File(ctx.applicationInfo.nativeLibraryDir, "libbmoe-server.so").absolutePath
 
-    /** The other ways onto the phone, phrased for the current flavor's model-acquisition paths. */
-    fun pushHint(): String =
-        if (BuildConfig.SHARED_STORAGE) {
-            "A model adb-pushed to shared storage is listed too:\n" +
-                "adb push model.gguf /sdcard/Download/\n" +
-                "adb push model.gguf /data/local/tmp/bmoe/   (no duplicate, O_DIRECT works)"
-        } else {
-            "A .gguf already on the phone is imported with Pick a file, into the app's own storage."
-        }
 }

@@ -1,83 +1,85 @@
 package io.bigmoeonedge.app.ui
 
-import android.content.ActivityNotFoundException
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.AnswerFigures
+import io.bigmoeonedge.app.chat.AnswerLanguage
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.ChatItem
-import io.bigmoeonedge.app.chat.ConversationSummary
-import io.bigmoeonedge.app.chat.ImageAttachments
-import io.bigmoeonedge.app.chat.ItemReducer
-import io.bigmoeonedge.app.chat.ConversationStatus
+import io.bigmoeonedge.app.chat.LanguageFigures
+import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.chat.Prefill
-import io.bigmoeonedge.app.chat.RoundStage
-import io.bigmoeonedge.app.text.Words
-import io.bigmoeonedge.app.engine.ApiException
-import io.bigmoeonedge.app.engine.Decide
-import io.bigmoeonedge.app.engine.Decisions
+import io.bigmoeonedge.app.data.liveTokensPerSecond
 import io.bigmoeonedge.app.engine.Engine
-import io.bigmoeonedge.app.engine.contextWarning
-import io.bigmoeonedge.app.engine.planFigures
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import io.bigmoeonedge.app.engine.LocalModel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Date
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
-/** Where the chat's error cards and an answer's figures lead: the other screens. */
+/** Where the chat sends the person: the other screens. */
 data class ChatNav(
     val openModels: () -> Unit,
     val openSetting: (String) -> Unit,
@@ -85,775 +87,487 @@ data class ChatNav(
     val openMetrics: () -> Unit = {},
 )
 
+/** Fast is the small dense model, Smart the 8B mixture of experts: recognised by their file names. */
+private fun isFast(m: LocalModel) = m.name.startsWith("LFM2-350M", ignoreCase = true)
+private fun isSmart(m: LocalModel) = m.name.contains("LFM2.5-8B", ignoreCase = true)
+
 /**
- * The chat: the conversations (the server's, docs/agent.md; plain chat on a phone) in a drawer;
- * the open one in the middle as its messages; the composer at the bottom where a thumb reaches it.
+ * The chat, in NoNet Brain's "Braun paper" look: the mark and the Fast/Smart slide switch; a panel of
+ * live figures whose ticks are the newest tokens (each as tall as what it read from flash, the one
+ * being written red); the answer language as a three-stop slider with each language's own figures;
+ * the conversation; and the composer with its one red button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     val chat by Chat.state.collectAsStateWithLifecycle()
     val engine by Engine.state.collectAsStateWithLifecycle()
-    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val stats by LanguageStats.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var confirmDelete by remember { mutableStateOf<ConversationSummary?>(null) }
-    var renaming by remember { mutableStateOf<ConversationSummary?>(null) }
-    var showSystem by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { Chat.refreshConversations() }
-
-    ModalNavigationDrawer(
-        drawerState = drawer,
-        drawerContent = {
-            // The drawer is the shell: ink, its words on-shell, the open conversation's row lit.
-            ModalDrawerSheet(drawerContainerColor = tokens.shell, drawerContentColor = tokens.onShell) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) { BrandMark() }
-                    FilledTonalButton(
-                        onClick = { Chat.newConversation(); scope.launch { drawer.close() } }, shape = Corner,
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = tokens.shellHi, contentColor = tokens.onShell),
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(Words.t("conversation.new"))
-                    }
-                }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = tokens.shellHi)
-                Text(
-                    Words.t("conversation.list"), style = MaterialTheme.typography.titleSmall, color = tokens.onShellMuted,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 4.dp),
-                )
-                val stamp = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
-                // A filter on the titles, as the web sidebar's search: only what is listed, nothing fetched.
-                var query by rememberSaveable { mutableStateOf("") }
-                val listed = remember(chat.conversations, query) {
-                    val q = query.trim()
-                    if (q.isEmpty()) chat.conversations else chat.conversations.filter { it.title.contains(q, ignoreCase = true) }
-                }
-                if (chat.conversations.isNotEmpty()) {
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it }, singleLine = true,
-                        placeholder = { Text(Words.t("conversation.search")) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = Words.t("action.close")) } },
-                        shape = Corner,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = tokens.onShell, unfocusedTextColor = tokens.onShell,
-                            focusedBorderColor = tokens.onShellMuted, unfocusedBorderColor = tokens.shellHi,
-                            focusedPlaceholderColor = tokens.onShellMuted, unfocusedPlaceholderColor = tokens.onShellMuted,
-                            focusedLeadingIconColor = tokens.onShellMuted, unfocusedLeadingIconColor = tokens.onShellMuted,
-                            focusedTrailingIconColor = tokens.onShellMuted, unfocusedTrailingIconColor = tokens.onShellMuted,
-                            cursorColor = tokens.onShell,
-                        ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                if (chat.conversations.isNotEmpty() && listed.isEmpty()) {
-                    Text(
-                        Words.t("conversation.noMatch"), style = MaterialTheme.typography.bodySmall, color = tokens.onShellMuted,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
-                    )
-                }
-                if (chat.conversations.isEmpty()) {
-                    Text(
-                        Words.t("conversation.none"),
-                        style = MaterialTheme.typography.bodySmall, color = tokens.onShellMuted,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
-                    )
-                }
-                val rowColours = NavigationDrawerItemDefaults.colors(
-                    selectedContainerColor = tokens.shellHi,
-                    unselectedContainerColor = Color.Transparent,
-                    selectedTextColor = tokens.onShell,
-                    unselectedTextColor = tokens.onShell,
-                    selectedBadgeColor = tokens.onShellMuted,
-                    unselectedBadgeColor = tokens.onShellMuted,
-                )
-                LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                    items(listed, key = { it.id }) { c ->
-                        var menu by remember { mutableStateOf(false) }
-                        NavigationDrawerItem(
-                            colors = rowColours,
-                            selected = c.id == chat.open?.id,
-                            onClick = { Chat.open(c.id); scope.launch { drawer.close() } },
-                            label = {
-                                Column {
-                                    Text(c.title.ifEmpty { Words.t("conversation.untitled") }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        val meta = c.updated.takeIf { it > 0 }?.let { stamp.format(Date(it)) }.orEmpty()
-                                        Text(meta, fontSize = 11.sp, color = tokens.onShellMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                        ConversationStateChip(c.state)
-                                    }
-                                }
-                            },
-                            badge = {
-                                Box {
-                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = tokens.onShellMuted) }
-                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                        DropdownMenuItem(text = { Text(Words.t("conversation.rename")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; renaming = c })
-                                        DropdownMenuItem(text = { Text(Words.t("action.delete")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; confirmDelete = c })
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        },
-    ) {
-        Column(modifier.fillMaxSize()) {
-            TopAppBar(
-                // The open conversation's title (the drawer is closed on a phone), and while it is
-                // answered the model writing it, in small words under it (#803). No status words: the
-                // status line over the bottom bar says what the engine does (one rule with the web UI).
-                title = { ChatTitle(chat.open?.title, if (chat.running || chat.sending) engine.info?.model?.label else null) },
-                navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = Words.t("conversation.list")) }
-                },
-                actions = {
-                    IconButton(onClick = { showSystem = true }) { Icon(Icons.Filled.Info, contentDescription = Words.t("system.show")) }
-                    if (chat.open != null) {
-                        IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = Words.t("conversation.new")) }
-                    }
-                },
-                colors = shellTopBarColors(),
-            )
-            // The mat stays where it is while the messages scroll over it.
-            Column(Modifier.weight(1f).fillMaxWidth().mat()) {
-                Transcript(Modifier.weight(1f), nav)
-                Composer()
-            }
+    var lang by remember { mutableStateOf(LanguageStats.language()) }
+    var text by rememberSaveable { mutableStateOf("") }
+    // Answers already counted, and the language each was asked in, are kept by LanguageStats: the ones on
+    // screen the first time the chat shows are history, not new figures.
+    remember { LanguageStats.markHistory(chat.figures.keys) }
+    val modelName = engine.info?.model?.name.orEmpty()
+    LaunchedEffect(chat.figures.keys) {
+        for ((id, f) in chat.figures) {
+            if (!LanguageStats.firstTime(id)) continue
+            val answer = chat.items.firstOrNull { it.id == id }?.text.orEmpty()
+            AnswerFigures.of(f.summary, answer)?.let { LanguageStats.add(modelName, LanguageStats.askedIn, it) }
         }
     }
 
-    confirmDelete?.let { c ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this conversation?") },
-            text = { Text("\"${c.title.ifEmpty { "New chat" }}\" and everything in it is removed from the engine.") },
-            confirmButton = { TextButton(onClick = { Chat.delete(c.id); confirmDelete = null }) { Text(Words.t("action.delete"), color = tokens.err) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(Words.t("action.cancel")) } },
-        )
+    val local = engine.models?.local.orEmpty().filter { it.role == "model" || it.role.isEmpty() }
+    val fast = local.firstOrNull(::isFast)
+    val smart = local.firstOrNull(::isSmart)
+    val loadedPath = engine.info?.model?.path
+    val smartOn = when {
+        smart != null && loadedPath == smart.path -> true
+        fast != null && loadedPath == fast.path -> false
+        else -> null
     }
-    if (showSystem) SystemPromptDialog(chat.open?.id, chat.system) { showSystem = false }
-    renaming?.let { c ->
-        var title by remember(c.id) { mutableStateOf(c.title) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text(Words.t("conversation.rename")) },
-            text = { OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = { Chat.rename(c.id, title.trim()); renaming = null }, enabled = title.isNotBlank()) { Text(Words.t("action.save")) } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(Words.t("action.cancel")) } },
-        )
-    }
-}
+    // The model last loaded, so a question asked after the engine freed it (idle for a while) loads it
+    // again instead of leaving a grey Send button that looks stuck.
+    var lastPath by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(loadedPath) { if (loadedPath != null) lastPath = loadedPath }
+    // Why the chat on screen is a new one, when the app started it (another language or model).
+    var fresh by remember { mutableStateOf<String?>(null) }
+    var reloading by remember { mutableStateOf(false) }
 
-/**
- * The system prompt of conversation [id] (#625), or of the new chat when [id] is null: the person's
- * own, written here, and what the model reads before the conversation, exactly as the next message
- * sends it. Without a folder the person's text is all the model gets, as in llama.cpp's web UI.
- */
-@Composable
-private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Unit) {
-    var prompt by remember(id) { mutableStateOf<io.bigmoeonedge.app.engine.SystemPrompt?>(null) }
-    var own by remember(id) { mutableStateOf(current) }
-    var error by remember(id) { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
-    var reload by remember { mutableStateOf(0) }
-    LaunchedEffect(id, reload) {
-        if (id == null) return@LaunchedEffect
-        Engine.systemPrompt(id).onSuccess {
-            prompt = it
-            own = it.own
-        }.onFailure { error = failed(Words.t("system.failed"), it) }
+    /** Load [path], starting a new chat first when one is going: a chat keeps the model it began with. */
+    fun loadModel(path: String, label: String) {
+        if (chat.items.isNotEmpty()) {
+            Chat.newConversation()
+            fresh = "NEW CHAT · $label · A CHAT KEEPS ONE MODEL"
+        }
+        scope.launch { Engine.load(path) }
     }
-    val p = prompt
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Words.t("system.title")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (p?.external == true) {
-                    Text(Words.t("system.external"), fontSize = 13.sp)
-                } else {
-                    Text(
-                        Words.t("system.lead"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = own,
-                        onValueChange = { own = it },
-                        enabled = !saving,
-                        placeholder = { Text(Words.t("system.placeholder")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3,
-                        maxLines = 10,
-                    )
-                    if (error.isNotEmpty()) Text(error, fontSize = 13.sp, color = warnColor())
-                    if (p != null && p.added.isNotEmpty()) {
-                        Text("What the model reads, with the folder's agent lines first:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(p.added, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                    }
-                    p?.tokens?.let {
-                        Text("$it token${if (it == 1) "" else "s"} of the context", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+
+    fun send() {
+        val prompt = text.trim()
+        if (prompt.isEmpty() || chat.running || reloading) return
+        val l = lang
+        LanguageStats.askedIn = l
+        // A conversation keeps one language, asked for in its system prompt. Asking in another language
+        // once it has answers starts a new conversation: the model keeps to the language its earlier
+        // answers are in, and a changed system prompt makes the engine read the whole history again.
+        val go = { Chat.send(prompt, think = false) { ok -> if (ok) text = "" } }
+        val ask = {
+            if (chat.system == l.system) go()
+            else {
+                if (chat.items.isNotEmpty()) {
+                    Chat.newConversation()
+                    fresh = "NEW CHAT · ${l.name} · A CHAT KEEPS ONE LANGUAGE"
                 }
-            }
-        },
-        confirmButton = {
-            if (p?.external != true) {
-                TextButton(enabled = own != current && !saving, onClick = {
-                    saving = true
-                    error = ""
-                    Chat.setSystem(own) { ok ->
-                        saving = false
-                        when {
-                            !ok -> error = "${Words.t("system.failed")} ${Chat.state.value.error.orEmpty()}"
-                            id == null -> onDismiss()
-                            else -> reload++
-                        }
-                    }
-                }) { Text("Save") }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Words.t("action.close")) } },
-    )
-}
-
-@Composable
-fun ConversationStateChip(state: String) {
-    when (state) {
-        ConversationSummary.STATE_RUNNING -> Chip("running", tokens.accentInk)
-        ConversationSummary.STATE_ERROR -> Chip("error", tokens.err)
-    }
-}
-
-@Composable
-private fun Transcript(modifier: Modifier, nav: ChatNav) {
-    val chat by Chat.state.collectAsStateWithLifecycle()
-    val decision by Decisions.state.collectAsStateWithLifecycle()
-    // Only the context advice, not every token event: the transcript is the heaviest thing on screen.
-    val ctxAdvice by remember { Engine.state.map { contextWarning(it.info?.model, it.params) }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-    // The rate the plan predicts for the loaded model, read against each answer's own.
-    val expectedTokS by remember {
-        Engine.state.map { s -> s.plan?.takeIf { it.available && it.error.isEmpty() }?.let { planFigures(it).predictedTokS } }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(null)
-    val listState = rememberLazyListState()
-    // An answer not begun yet is not drawn: Moe speaks for it (WaitingRow).
-    val shown = remember(chat.items) { chat.items.filterNot { it.kind == ChatItem.KIND_ASSISTANT && it.streaming && it.text.isEmpty() && it.reasoning.isEmpty() } }
-    val againOn = remember(shown) { ItemReducer.answerAgainOn(shown) }
-    val inRound = chat.running || chat.sending
-    val ended = rememberJustEnded(inRound, chat.open?.id, MoodMotion.GladMs)
-    // A stop or a failure ends on a notice or an error, not on an answer.
-    val answered = ended != null && chat.error == null && shown.lastOrNull()?.let { it.kind == ChatItem.KIND_ASSISTANT && it.text.isNotEmpty() } == true
-    val total = shown.size + (if (inRound || answered) 1 else 0) + (if (decision != null) 1 else 0) + (if (chat.error != null) 1 else 0)
-    val lastText = chat.items.lastOrNull()?.let { it.text.length + it.reasoning.length } ?: 0
-
-    // Follow the tail only while the person is parked at the bottom: scrolling back to re-read a
-    // long answer must not fight a per-token scroll command.
-    var followTail by remember { mutableStateOf(true) }
-    val atBottom by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()
-            last == null || (last.index == info.totalItemsCount - 1 && last.offset + last.size <= info.viewportEndOffset)
-        }
-    }
-    LaunchedEffect(listState) {
-        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) followTail = false }
-    }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.collect { scrolling -> if (!scrolling) followTail = atBottom }
-    }
-    LaunchedEffect(total, lastText, followTail) {
-        if (followTail && total > 0) runCatching { listState.scrollToItem(total - 1, Int.MAX_VALUE) }
-    }
-
-    Box(modifier.fillMaxWidth()) {
-        if (chat.opening) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
-        }
-        val empty = shown.isEmpty() && decision == null && chat.error == null && !chat.sending && !chat.opening
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(shown) { item ->
-                ItemView(
-                    item, answerAgain = item.id == againOn, running = chat.running || chat.sending,
-                    figures = chat.figures[item.id], expectedTokS = expectedTokS, nav = nav,
-                )
-            }
-            // Moe stays at the end for the whole round; once it is answered, glad for a moment, then
-            // gone with its place kept, so the answer being read does not jump.
-            if (inRound || answered) {
-                item(key = "working") {
-                    WaitingRow(
-                        chat.sending, chat.prefill, writing = shown.lastOrNull()?.let { it.streaming && it.text.isNotEmpty() } == true,
-                        done = !inRound, modifier = Modifier.alpha(if (inRound || ended == true) 1f else 0f),
-                    )
-                }
-            }
-            decision?.let { d -> item(key = "decision") { DecisionCard(d, nav.openModels) } }
-            chat.error?.let { err ->
-                item(key = "error") {
-                    ErrorCard(err, chat.errorCode, ctxAdvice?.let { it.nCtx to (it.key to it.label) }, nav)
-                }
+                Chat.setSystem(l.system) { ok -> if (ok) go() }
             }
         }
-        // Drawn over the (empty) list, so the questions to try take the taps.
-        if (empty) EmptyChat(chat.unsupported)
-        if (!followTail && !atBottom && total > 0) {
-            val scope = rememberCoroutineScope()
-            FilledTonalButton(
-                shape = Corner,
-                // Pinned again at once: the answer goes on streaming under the scroll.
-                onClick = { followTail = true; scope.launch { listState.animateScrollToItem(total - 1, Int.MAX_VALUE) } },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            ) { Text(Words.t("conversation.jump")) }
-        }
-    }
-}
-
-/**
- * The empty conversation: the mark on the ground over the seal's gold hairline, the status in words
- * under it (when all is ready, the promise that nothing leaves the phone), and the question.
- */
-@Composable
-private fun EmptyChat(unsupported: Boolean) {
-    val engine by Engine.state.collectAsStateWithLifecycle()
-    val chat by Chat.state.collectAsStateWithLifecycle()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (unsupported) {
-            Text("This engine keeps no conversations.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.onMat())
-            Text(
-                "The server this app started does not offer conversations. Update the app to a build that carries them.",
-                style = MaterialTheme.typography.bodyMedium, color = tokens.muted, textAlign = TextAlign.Center, modifier = Modifier.onMat(),
-            )
-            return@Column
-        }
-        val status = rememberConversationStatus()
-        // Moe beside the words that say the engine's state.
-        StatusLogo(status.mood, 40.dp)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            status.text, style = MaterialTheme.typography.bodyLarge, color = statusColour(status.mood),
-            textAlign = TextAlign.Center, modifier = Modifier.onMat().semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(Words.t("conversation.welcome"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.onMat())
-        Spacer(Modifier.height(8.dp))
-        Text(Words.t("conversation.welcome.plain"), style = MaterialTheme.typography.bodyLarge, color = tokens.muted, textAlign = TextAlign.Center, modifier = Modifier.onMat())
-        // Questions to try, once a model can answer them: each is sent as it reads.
-        if (engine.ready && !chat.sending && !chat.running) {
-            Spacer(Modifier.height(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(Words.t("conversation.try.1"), Words.t("conversation.try.2"), Words.t("conversation.try.3")).forEach { q ->
-                    Surface(
-                        color = tokens.surface, shape = SheetCorner, border = BorderStroke(1.dp, tokens.line),
-                        modifier = Modifier.fillMaxWidth().clip(SheetCorner).clickable { Chat.send(q) },
-                    ) {
-                        Text(q, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
-                    }
-                }
+        val path = lastPath
+        if (engine.info?.model == null && path != null) {
+            // The engine freed the model while idle: load it again, then ask.
+            reloading = true
+            scope.launch {
+                Engine.load(path)
+                withTimeoutOrNull(RELOAD_WAIT_MS) { Engine.state.first { it.info?.ready == true && it.info?.model?.path == path } }
+                reloading = false
+                if (Engine.current.info?.model?.path == path) ask()
             }
+        } else {
+            ask()
         }
     }
-    }
-}
 
-/** Why a send or a run failed, decided on by its code; the fix sits beside it. */
-@Composable
-private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, String>>?, nav: ChatNav) {
-    BmoeCard(colour = tokens.errTint, padding = 12.dp) {
-        Text(err, color = tokens.text, style = MaterialTheme.typography.bodyMedium)
-        val contextFull = code == ApiException.CODE_CONTEXT_FULL
-        if (contextFull) {
-            Text(
-                "The conversation has filled the model's context" + (ctx?.let { " of ${it.first} tokens" } ?: "") + ".",
-                style = MaterialTheme.typography.bodySmall, color = tokens.muted,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxSize().background(tokens.bg).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrandMark()
             Spacer(Modifier.weight(1f))
-            when {
-                contextFull -> {
-                    if (ctx != null) TextButton(onClick = { nav.openSetting(ctx.second.first) }) { Text(Words.t("context.raise", "label" to ctx.second.second)) }
-                    TextButton(onClick = { Chat.newConversation() }) { Text(Words.t("conversation.new")) }
-                }
-                code == ApiException.CODE_NO_MODEL -> TextButton(onClick = nav.openModels) { Text("Models") }
-            }
-            TextButton(onClick = { Chat.clearError() }) { Text(Words.t("action.dismiss")) }
-        }
-    }
-}
-
-/** A decision's answer: every option with the probability the model put on it, the pick in bold. */
-@Composable
-private fun DecisionCard(d: io.bigmoeonedge.app.engine.DecisionUi, onOpenModels: () -> Unit) {
-    BmoeCard(padding = 12.dp) {
-        Text("Choose: " + d.question, style = MaterialTheme.typography.titleSmall)
-        when {
-            d.running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Reading the options…", style = MaterialTheme.typography.bodySmall, color = tokens.muted)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { Decisions.stop() }) { Text("Stop") }
-            }
-            d.error != null -> {
-                Text(d.error, color = tokens.err, style = MaterialTheme.typography.bodySmall)
-                if (d.errorCode == ApiException.CODE_NO_MODEL) TextButton(onClick = onOpenModels) { Text("Models") }
-            }
-            else -> d.scores.forEachIndexed { i, c ->
-                val picked = i == d.best
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${c.label}) ${c.text}", style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
-                    LinearProgressIndicator(
-                        progress = { c.prob.toFloat().coerceIn(0f, 1f) }, color = if (picked) tokens.accent else tokens.muted,
-                        trackColor = tokens.surface2, modifier = Modifier.width(72.dp).height(6.dp),
-                    )
-                    Text(String.format(Locale.US, "%.0f%%", 100.0 * c.prob), style = FigureStyle, modifier = Modifier.width(40.dp))
-                }
-            }
-        }
-        if (d.metrics.isNotEmpty()) Text(d.metrics, style = CodeStyle.copy(fontSize = 11.sp), color = tokens.muted)
-        if (!d.running) Row { Spacer(Modifier.weight(1f)); TextButton(onClick = { Decisions.dismiss() }) { Text(Words.t("action.dismiss")) } }
-    }
-}
-
-/**
- * The composer: the live line while the engine works, then the images going with the next message,
- * the prompt and Send, or Stop while an answer is written. The "+" menu holds the other ways in: a
- * question with options to choose from, an image from the photos, a photo taken now.
- */
-@Composable
-private fun Composer() {
-    val chat by Chat.state.collectAsStateWithLifecycle()
-    val decision by Decisions.state.collectAsStateWithLifecycle()
-    val engine by Engine.state.collectAsStateWithLifecycle()
-    val focus = LocalFocusManager.current
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var prompt by rememberSaveable { mutableStateOf("") }
-    var choose by rememberSaveable { mutableStateOf(false) }
-    var optionsText by rememberSaveable { mutableStateOf("") }
-    // The images going with the next message, as the data URLs they will be sent as. Not saved
-    // across a process death: a few photos are more than a saved state may hold.
-    var images by remember { mutableStateOf(listOf<String>()) }
-    var imageError by remember { mutableStateOf("") }
-    // Where the camera writes: kept across the camera activity, which may have this one killed meanwhile.
-    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
-    // Thinking for this message, as the web composer has it: null follows the setting, and the
-    // toggle is offered only when the loaded model can think at all.
-    var think by rememberSaveable { mutableStateOf<Boolean?>(null) }
-
-    // The bytes are read off the main thread (a photo is megabytes); the rules (how many, how
-    // large, images only: the web composer's, in ImageAttachments) and every write of the screen's
-    // state run on it. Of a pick with several refusals the first reason stays under the thumbnails,
-    // and nothing past the count limit is read: the rule the three UIs share.
-    fun attach(uris: List<Uri>, deleteAfter: Boolean = false) {
-        if (uris.isEmpty()) return
-        scope.launch {
-            imageError = ""
-            for (uri in uris) {
-                if (images.size >= ImageAttachments.MAX_IMAGES) {
-                    if (imageError.isEmpty()) imageError = ImageAttachments.accept(ImageAttachments.DEFAULT_MIME, 0, images.size).orEmpty()
-                    if (deleteAfter) withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.delete(uri, null, null) } }
-                    break
-                }
-                val (mime, bytes) = withContext(Dispatchers.IO) {
-                    val mime = ctx.contentResolver.getType(uri)
-                    val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { readUpTo(it, ImageAttachments.MAX_BYTES + 1) } }.getOrNull()
-                    if (deleteAfter) runCatching { ctx.contentResolver.delete(uri, null, null) }
-                    mime to bytes
-                }
-                val why = if (bytes == null) Words.t("composer.image.unreadable") else ImageAttachments.accept(mime, bytes.size.toLong(), images.size)
-                if (why != null) {
-                    if (imageError.isEmpty()) imageError = why
-                    continue
-                }
-                images = images + ImageAttachments.dataUrl(mime, bytes!!)
-            }
-        }
-    }
-
-    // The system photo picker: several at once, image types only, and no storage permission.
-    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageAttachments.MAX_IMAGES)) { uris ->
-        attach(uris)
-    }
-    // The camera app writes into this app's cache through the FileProvider; the bytes are read
-    // into the message and the file dropped. The contract needs no CAMERA permission.
-    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = cameraUri?.let(Uri::parse)
-        cameraUri = null
-        if (uri != null) {
-            if (taken) attach(listOf(uri), deleteAfter = true) else runCatching { ctx.contentResolver.delete(uri, null, null) }
-        }
-    }
-    fun capture() {
-        val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(dir, "capture-${System.currentTimeMillis()}.jpg"))
-        cameraUri = uri.toString()
-        try {
-            takePicture.launch(uri)
-        } catch (_: ActivityNotFoundException) {
-            cameraUri = null
-            imageError = "No camera app is installed"
-        }
-    }
-
-    // A sheet with a field's edge: where the next message is written.
-    Surface(
-        color = tokens.surface, shape = SheetCorner, border = BorderStroke(1.dp, tokens.lineStrong),
-        modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 10.dp),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            if (choose) {
-                OutlinedTextField(
-                    value = optionsText, onValueChange = { optionsText = it },
-                    label = { Text(Words.t("choose.options")) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp), minLines = 2, maxLines = 6,
-                )
-            }
-            if (images.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    images.forEachIndexed { i, src ->
-                        Box {
-                            ImageThumb(src, ComposerThumb)
-                            FilledIconButton(
-                                onClick = { images = images.filterIndexed { k, _ -> k != i } },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tokens.surface, contentColor = tokens.text),
-                            ) { Icon(Icons.Filled.Close, contentDescription = Words.t("composer.image.remove"), Modifier.size(14.dp)) }
-                        }
-                    }
-                }
-            }
-            // While a model loads, the composer says when it can be used rather than that nothing is loaded.
-            if (engine.loading) {
-                Text(Words.t("composer.loading"), style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
-            }
-            if (imageError.isNotEmpty()) {
-                Text(imageError, color = tokens.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 6.dp))
-            }
-            var more by remember { mutableStateOf(false) }
-            // Whether an image can go: the loaded model reads them (GET /api/info, model.vision).
-            // The entries stay, disabled, with the reason: the feature is learnt by seeing it.
-            val model = engine.info?.model
-            val imageWhy = when {
-                choose -> Words.t("composer.image.choose")
-                !engine.ready || model == null -> Words.t("composer.image.noModel")
-                !model.vision -> Words.t("composer.image.noVision")
-                else -> null
-            }
-            val canThink = engine.ready && model != null && model.thinkCtl != "none"
-            // NoNet Brain: thinking is off unless the settings turn it on. On a 6 GB phone a thinking
-            // span costs a minute or more before the answer starts (LFM2.5 always opens one).
-            val thinkDefault = engine.config?.value("think") == true
-            val thinking = think ?: thinkDefault
-            // The sheet is the field's edge: the field itself draws none. It has the sheet's whole
-            // width, with the controls on a line below, as the web and iOS composers lay it out: on a
-            // phone, + and Send (or Stop) beside it left the words a third of the screen.
-            TextField(
-                value = prompt,
-                onValueChange = { prompt = it },
-                placeholder = { Text(if (choose) Words.t("choose.question") else Words.t("composer.label")) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 4.dp),
-                maxLines = 6,
-                shape = Corner,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
+            BraunSwitch(
+                left = "FAST", right = "SMART", rightOn = smartOn,
+                enabled = !engine.loading && !chat.running,
+                // Before the engine has listed the phone's models (just after launch) a tap waits for the
+                // list instead of sending the person to Models as if the model were missing.
+                onLeft = { if (fast != null) loadModel(fast.path, "FAST") else if (engine.models != null) nav.openModels() },
+                onRight = { if (smart != null) loadModel(smart.path, "SMART") else if (engine.models != null) nav.openModels() },
             )
-            Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box {
-                    IconButton(onClick = { more = true }) { Icon(Icons.Filled.Add, contentDescription = Words.t("composer.more")) }
-                    DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (choose) Words.t("choose.off") else Words.t("choose.toggle")) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_checklist), null) },
-                            onClick = { choose = !choose; more = false },
+            // A labelled button, not a bare +: it starts a new chat (the model then reads nothing old).
+            Text(
+                "NEW", style = PanelLabel, color = tokens.text, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 4.dp).border(BorderStroke(1.dp, tokens.lineStrong), Corner)
+                    .clickable(enabled = !chat.running, role = Role.Button, onClickLabel = "Start a new chat") { Chat.newConversation(); fresh = null }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        LivePanel(engine.live, modelName, engine.loading || reloading, chat.running, chat.prefill, nav.openMetrics)
+        LanguageSlider(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
+        // The small model cannot write Hindi (measured: it loops on nonsense); say so where it is chosen.
+        if (smartOn == false && lang != AnswerLanguage.ENGLISH) {
+            Text(
+                "Fast (350M) writes Hindi and Hinglish poorly. For ${lang.label}, switch to Smart.",
+                fontSize = 12.sp, lineHeight = 16.sp, color = tokens.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
+        }
+        fresh?.takeIf { chat.items.size <= 2 }?.let { Text(it, style = PanelLabel, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        // With no model loaded, the status line above the bar says so and offers Models: not repeated here.
+        if (chat.items.isEmpty()) {
+            Ask(lang, Modifier.weight(1f)) { text = it }
+        } else {
+            Messages(chat.items, chat.figures.mapValues { it.value.summary }, Modifier.weight(1f))
+        }
+        chat.error?.let { e ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(e, color = tokens.err, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { Chat.clearError() }) { Text("OK", color = tokens.text) }
+            }
+        }
+        Composer(
+            text = text,
+            placeholder = lang.placeholder,
+            running = chat.running,
+            canSend = (engine.info?.model != null || lastPath != null) && !engine.loading && !reloading,
+            onText = { text = it },
+            onSend = ::send,
+            onStop = { Chat.stop() },
+        )
+    }
+}
+
+/**
+ * The live panel: the newest tokens as ticks, then the speed in thin numerals beside the cache and
+ * what a token read from flash. Tapping it opens the Engine screen.
+ */
+@Composable
+private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, loading: Boolean, live: Boolean, prefill: Prefill?, onOpen: () -> Unit) {
+    // Before the first word the engine reads the prompt; on a phone a long conversation takes minutes,
+    // so the panel shows how far it has read instead of sitting still (it looked frozen).
+    val reading = live && prefill != null && prefill.reading
+    val since = remember(prefill?.total, prefill?.cached) { System.currentTimeMillis() }
+    val seconds by produceState(0, since, reading) {
+        while (reading) { value = ((System.currentTimeMillis() - since) / 1000).toInt(); delay(1000) }
+    }
+    if (reading) {
+        val todo = (prefill!!.total - prefill.cached).coerceAtLeast(1)
+        PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+            Text(model.removeSuffix(".gguf"), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.text, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("READING · ${seconds} s · ${prefill.processed} / $todo TOKENS", style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LiveDot(true)
+                    Text("LIVE", style = PanelLabel, color = tokens.text)
+                }
+            }
+            ProgressTicks(prefill.share)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    Text("${(prefill.share * 100).toInt()}%", style = numeral(44), color = tokens.text)
+                    Text("read", fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Figure(if (prefill.cached > 0) "${prefill.cached}" else "0", "already held", alignEnd = true)
+            }
+        }
+        return
+    }
+    val us = Locale.US
+    val streamed = t.recentReadMib.any { it > 0 }
+    val tokS = if (live) t.liveTokensPerSecond() else t.avgTokensPerSecond
+    val shownTokS by animateFloatAsState(tokS.toFloat().coerceAtLeast(0f), tween(400), label = "tok-s")
+    val mbPerTok = t.recentReadMib.takeLast(8).takeIf { it.isNotEmpty() }?.average()
+    val head = when {
+        loading -> "LOADING THE MODEL…"
+        model.isEmpty() -> "LOAD FAST OR SMART TO START"
+        t.recentReadMib.isEmpty() -> "TICKS: THE NEWEST TOKENS"
+        streamed -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · MB FROM FLASH"
+        else -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · ALL IN RAM"
+    }
+    PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+        // Which file answers, always in view: Fast and Smart are names, this is the model itself.
+        Text(model.removeSuffix(".gguf").ifEmpty { "no model loaded" }, fontFamily = MonoFont, fontSize = 11.sp, color = tokens.text, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(head, style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiveDot(live)
+                Text(if (live) "LIVE" else "IDLE", style = PanelLabel, color = tokens.text)
+            }
+        }
+        TokenTicks(t.recentReadMib, live)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                Text(if (tokS > 0) String.format(us, "%.2f", shownTokS) else "–", style = numeral(44), color = tokens.text)
+                Text("tok/s", fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Figure(if (t.cacheHitPct >= 0) String.format(us, "%.0f%%", t.cacheHitPct) else "–", "cache", alignEnd = true)
+                Figure(mbPerTok?.let { String.format(us, "%.0f", it) } ?: "–", "MB/tok", alignEnd = true)
+            }
+        }
+    }
+}
+
+/**
+ * The answer language as a three-stop slider: a hairline across, a dot per language, the chosen one
+ * filled; under each, that language's words a second for the loaded model, measured on this phone.
+ */
+@Composable
+private fun LanguageSlider(lang: AnswerLanguage, model: String, stats: Map<String, LanguageFigures>, onPick: (AnswerLanguage) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 56.dp).padding(top = 30.dp).height(1.dp).background(tokens.lineStrong))
+        Row(Modifier.fillMaxWidth()) {
+            AnswerLanguage.values().forEach { l ->
+                val on = l == lang
+                // The figures come in as a parameter, not read from LanguageStats here: read here, a new
+                // answer's figures never redrew the row, since none of its parameters had changed.
+                val f = stats["$model|${l.id}"]
+                val dot by animateFloatAsState(if (on) 16f else 10f, tween(220), label = "lang-dot")
+                Column(
+                    Modifier.weight(1f).heightIn(min = 64.dp)
+                        .clickable(role = Role.RadioButton) { onPick(l) }
+                        .semantics { selected = on },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(l.label, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = tokens.text)
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(dot.dp).background(if (on) tokens.text else tokens.bg, CircleShape)
+                                .border(BorderStroke(1.5.dp, tokens.text), CircleShape),
                         )
-                        if (canThink && !choose) {
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(Words.t("composer.think"))
-                                        Text(Words.t("composer.think.hint"), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
-                                    }
-                                },
-                                trailingIcon = { Switch(checked = thinking, onCheckedChange = null) },
-                                onClick = { think = !thinking },
-                            )
-                        }
-                        HorizontalDivider(color = tokens.line)
-                        DropdownMenuItem(
-                            text = { Text(Words.t("composer.image")) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_image), null) },
-                            enabled = imageWhy == null,
-                            onClick = { more = false; pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(Words.t("composer.camera")) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_photo_camera), null) },
-                            enabled = imageWhy == null,
-                            onClick = { more = false; capture() },
-                        )
-                        if (imageWhy != null) {
-                            Text(
-                                imageWhy, style = MaterialTheme.typography.bodySmall, color = tokens.muted,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).widthIn(max = 240.dp),
-                            )
-                        }
                     }
-                }
-                // Said beside +, as the web says it, only when this message differs from the setting.
-                if (canThink && !choose && think != null && think != thinkDefault) {
-                    Text(if (thinking) Words.t("composer.think") else Words.t("composer.think.off"), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
-                }
-                Spacer(Modifier.weight(1f))
-                if (chat.running) {
-                    FilledTonalButton(onClick = { Chat.stop() }, shape = Corner, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(Words.t("composer.stop")) }
-                } else {
-                    val options = if (choose) Decide.parseOptions(optionsText) else emptyList()
-                    FilledIconButton(
-                        shape = Corner,
-                        colors = primaryIconButtonColors(),
-                        onClick = {
-                            // Drop focus so the keyboard retracts: the answer streams into the space it covered.
-                            focus.clearFocus()
-                            if (choose) {
-                                Decisions.choose(prompt, options)
-                                prompt = ""
-                            } else {
-                                val text = prompt
-                                val attached = images
-                                prompt = ""
-                                images = emptyList()
-                                imageError = ""
-                                // Not taken: what was to go comes back, and the error card says why.
-                                // The store answers from its own thread; the screen's state is written on Main.
-                                Chat.send(text, attached, if (canThink) thinking else null) { ok ->
-                                    if (!ok) scope.launch {
-                                        prompt = text
-                                        images = attached
-                                    }
-                                }
-                            }
-                        },
-                        enabled = (prompt.isNotBlank() || (images.isNotEmpty() && !choose)) && engine.serverUp && !chat.sending &&
-                            decision?.running != true && (!choose || options.size >= 2),
-                    ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = if (choose) Words.t("choose.send") else Words.t("composer.send")) }
+                    Text(
+                        f?.let { String.format(Locale.US, "%.1f w/s", it.wordsS) } ?: "not yet",
+                        fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted,
+                    )
                 }
             }
         }
     }
 }
 
-/** The thumbnail of an image waiting to be sent: smaller than in the transcript, it sits above the keyboard. */
-private val ComposerThumb = 64.dp
-
-/** Up to [limit] bytes of [input]: a file past the largest image allowed is refused without being read whole. */
-private fun readUpTo(input: InputStream, limit: Long): ByteArray {
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(64 * 1024)
-    var left = limit
-    while (left > 0) {
-        val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-        if (n < 0) break
-        out.write(buf, 0, n)
-        left -= n
-    }
-    return out.toByteArray()
-}
-
 /**
- * What has just ended: true for [ms] after [active] goes from true to false, then false until the
- * next start; null when nothing has. Another [key] (a conversation opened) is not an end.
+ * Questions to start with, in the chosen answer language and its script: a Devanagari question sent with
+ * Hinglish chosen pulled the answer into Devanagari (the model follows the script it reads).
  */
-@Composable
-private fun rememberJustEnded(active: Boolean, key: Any?, ms: Long): Boolean? {
-    var ended by remember { mutableStateOf<Boolean?>(null) }
-    var was by remember { mutableStateOf(active to key) }
-    LaunchedEffect(active, key) {
-        val (wasActive, wasKey) = was
-        was = active to key
-        ended = null
-        if (active || !wasActive || key != wasKey) return@LaunchedEffect
-        ended = true
-        kotlinx.coroutines.delay(ms)
-        ended = false
-    }
-    return ended
-}
+private val SUGGESTIONS = mapOf(
+    AnswerLanguage.HINDI to listOf("भारत में मानसून कैसे आता है?", "चाय कैसे बनाते हैं?", "पानी क्यों बहता है?"),
+    AnswerLanguage.HINGLISH to listOf("Bharat mein monsoon kaise aata hai?", "20,000 ki salary ka budget kaise banaun?", "Chai kaise banate hain?"),
+    AnswerLanguage.ENGLISH to listOf("How does the monsoon reach India?", "Write a short story about a cat who cooks.", "Why is the sky blue?"),
+)
 
-/**
- * Moe at the conversation's end while a round goes on: its mood and a few words say the stage
- * ([RoundStage]), and while the prompt is read a thin bar fills with the engine's own count
- * ([Prefill]). No figure: what a person needs on a long read is to see it move (the web UI's
- * `Waiting`).
- */
+/** Before the first question: the invitation in three languages, and questions in the chosen language. */
 @Composable
-private fun WaitingRow(sending: Boolean, prefill: Prefill?, writing: Boolean, done: Boolean, modifier: Modifier = Modifier) {
-    val engine by Engine.state.collectAsStateWithLifecycle()
-    val loading = engine.info?.state.let { it == "loading" || it == "planning" }
-    val reading = prefill?.reading == true
-    var long by remember { mutableStateOf(false) }
-    LaunchedEffect(reading) {
-        long = false
-        if (reading) {
-            kotlinx.coroutines.delay(Prefill.LONG_READ_MS)
-            long = true
+private fun Ask(lang: AnswerLanguage, modifier: Modifier, onPick: (String) -> Unit) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("पूछो", fontFamily = TextFont, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, color = tokens.text)
+        Row {
+            Text("Pucho · Ask", style = numeral(40), color = tokens.text)
+            Text(".", style = numeral(40), color = LiveRed)
         }
-    }
-    val share by androidx.compose.animation.core.animateFloatAsState(prefill?.share ?: 0f, label = "read")
-    val stage = RoundStage.of(RoundStage.Facts(loading = loading, sending = sending, reading = reading, longRead = long, writing = writing, done = done))
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatusLogo(stage.mood, 28.dp)
-        Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stage.text, style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.onMat().semantics { liveRegion = LiveRegionMode.Polite })
-            if (prefill?.worthABar == true && !done) {
-                LinearProgressIndicator(
-                    progress = { share }, modifier = Modifier.fillMaxWidth().height(3.dp),
-                    color = tokens.seal, trackColor = tokens.line, drawStopIndicator = {},
-                )
+        Text("RUNS ON THIS PHONE · NO INTERNET", style = PanelLabel, modifier = Modifier.padding(bottom = 6.dp))
+        val tag = when (lang) {
+            AnswerLanguage.HINDI -> "HI"
+            AnswerLanguage.HINGLISH -> "HG"
+            AnswerLanguage.ENGLISH -> "EN"
+        }
+        SUGGESTIONS.getValue(lang).forEach { q ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).border(BorderStroke(1.dp, tokens.lineStrong), Corner)
+                    .clickable { onPick(q) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(tag, fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted)
+                Text(q, fontSize = 15.sp, lineHeight = 20.sp, color = tokens.text)
             }
         }
     }
 }
 
-/** The bar's title: the conversation's (or "New chat"), and under it the model answering, if one is. */
+/** The conversation: the person's messages on the right in a hairline bubble, the answers as text with their figures. */
 @Composable
-private fun ChatTitle(title: String?, model: String?) {
-    Column {
-        Text(title?.ifEmpty { null } ?: Words.t("conversation.new"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-        if (model != null) {
-            Text(model, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = tokens.onShellMuted)
+private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONObject>, modifier: Modifier) {
+    val list = rememberLazyListState()
+    // Follow the answer as it grows, to the very end of the list (the spacer after the last item), but
+    // only while the person is at the bottom: one who scrolled up to read is left where they are, and
+    // is followed again once they come back down.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) follow = false else if (!list.canScrollForward) follow = true }
+    LaunchedEffect(items.size, items.lastOrNull()?.text?.length, items.lastOrNull()?.reasoning?.length) {
+        if (items.isNotEmpty() && follow) list.scrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
+    }
+    // A new message from the person always brings the end into view.
+    LaunchedEffect(items.count { it.kind == ChatItem.KIND_USER }) { follow = true }
+    LazyColumn(modifier.fillMaxWidth().padding(horizontal = 20.dp), state = list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Spacer(Modifier.height(4.dp)) }
+        items(items, key = { it.id }) { item ->
+            // A new message fades and slides in; reordering never happens, so only appearance animates.
+            Box(Modifier.animateItem(fadeInSpec = tween(260), placementSpec = null, fadeOutSpec = null)) {
+                when (item.kind) {
+                    ChatItem.KIND_USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            AnswerLanguage.shown(item.text), fontSize = 15.sp, lineHeight = 22.sp, color = tokens.text,
+                            modifier = Modifier.widthIn(max = 290.dp).border(BorderStroke(1.dp, tokens.lineStrong), BubbleCorner).padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                    ChatItem.KIND_ASSISTANT -> Answer(item, figures[item.id])
+                    else -> Text(item.text, fontSize = 12.sp, color = if (item.level == "error") tokens.err else tokens.muted)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
+    val clipboard = LocalClipboardManager.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // What the model reasoned is never hidden: live while it is all there is, folded once done.
+        if (item.reasoning.isNotBlank()) Thinking(item.reasoning, live = item.streaming && item.text.isEmpty())
+        when {
+            item.text.isEmpty() && item.streaming -> if (item.reasoning.isBlank()) Text("…", color = tokens.muted)
+            item.streaming -> StreamingAnswer(item.text)
+            else -> ChatMarkdown(item.text, fontSize = 17.sp)
+        }
+        // While it writes, a red block where the next word lands: the one live mark in the answer.
+        if (item.streaming) {
+            val blink = rememberInfiniteTransition(label = "cursor")
+            val alpha by blink.animateFloat(1f, 0.15f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cursor-alpha")
+            Box(Modifier.size(width = 8.dp, height = 18.dp).alpha(alpha).background(LiveRed))
+        }
+        val a = summary?.let { AnswerFigures.of(it, item.text) }
+        if (!item.streaming && a != null) {
+            val parts = buildList {
+                add(String.format(Locale.US, "%.1f tok/s", a.tokS))
+                if (a.words > 0) add(String.format(Locale.US, "%.1f words/s", a.wordsS))
+                if (a.hitPct >= 0) add(String.format(Locale.US, "cache %.0f%%", a.hitPct))
+                if (a.firstTokenS > 0) add(String.format(Locale.US, "first word %.0f s", a.firstTokenS))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(parts.joinToString(" · "), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.weight(1f))
+                TextButton(onClick = { clipboard.setText(AnnotatedString(item.text)) }) { Text("Copy", fontSize = 12.sp, color = tokens.text) }
+            }
         }
     }
 }
+
+/**
+ * An answer as it streams, already formatted. Laying the whole answer out as markdown again for every
+ * token took a full core on the phone and slowed the engine beside it, and plain text showed the raw
+ * marks (** and #). So: the finished paragraphs as markdown, which Compose redraws only when a new one
+ * completes, and the paragraph being written through [streamingMarkdown], cheap enough for every token.
+ */
+@Composable
+private fun StreamingAnswer(text: String) {
+    val cut = text.lastIndexOf("\n\n")
+    val done = if (cut >= 0) text.substring(0, cut) else ""
+    val tail = if (cut >= 0) text.substring(cut + 2) else text
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (done.isNotBlank()) ChatMarkdown(done, fontSize = 17.sp)
+        if (tail.isNotEmpty()) Text(streamingMarkdown(tail), fontSize = 17.sp, lineHeight = 27.2.sp, color = tokens.text) // ChatMarkdown's 1.6
+    }
+}
+
+private val HEADING = Regex("^#{1,6}\\s+")
+private val BULLET = Regex("^\\s*[-*]\\s+")
+
+/**
+ * Light markdown for the paragraph still being written: a heading's #s and a bold run's ** are
+ * dropped and their words set semibold, a list's - or * becomes a bullet. An unclosed ** stays bold to
+ * the end of what has arrived, as it will be once the closing marks come.
+ */
+internal fun streamingMarkdown(s: String): AnnotatedString = buildAnnotatedString {
+    s.split('\n').forEachIndexed { i, raw ->
+        if (i > 0) append('\n')
+        var line = raw
+        val heading = HEADING.find(line)
+        if (heading != null) line = line.substring(heading.value.length)
+        val bullet = BULLET.find(line)
+        if (bullet != null) {
+            append("• ")
+            line = line.substring(bullet.value.length)
+        }
+        if (heading != null) pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+        var bold = false
+        var rest = line
+        while (true) {
+            val at = rest.indexOf("**")
+            if (at < 0) {
+                append(rest)
+                break
+            }
+            append(rest.substring(0, at))
+            if (bold) pop() else pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+            bold = !bold
+            rest = rest.substring(at + 2)
+        }
+        if (bold) pop()
+        if (heading != null) pop()
+    }
+}
+
+/**
+ * The model's reasoning, in the muted ink of a margin note. While it is all the model has written, its
+ * newest lines show as they come; once the answer starts, it folds to one line that opens on a tap.
+ */
+@Composable
+private fun Thinking(reasoning: String, live: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    val words = reasoning.trim().split(Regex("\\s+")).size
+    Column(
+        Modifier.fillMaxWidth().border(BorderStroke(1.dp, tokens.line), SheetCorner)
+            .clickable(enabled = !live) { open = !open }.padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val head = if (live) "THINKING · $words words" else "THOUGHT · $words words · ${if (open) "hide" else "show"}"
+        Text(head, style = PanelLabel)
+        if (live) Text(reasoning.trim().takeLast(LIVE_CHARS), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted, maxLines = 6)
+        else if (open) Text(reasoning.trim(), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted)
+    }
+}
+
+/** How long a question waits for the model it reloads: Smart loads in about a minute on a 6 GB phone. */
+private const val RELOAD_WAIT_MS = 180_000L
+
+/** How much of the newest reasoning shows while it streams: a few lines, not the whole trace. */
+private const val LIVE_CHARS = 360
+
+/** The field, pill-ended, and the one red button: an arrow to send, a square to stop. */
+@Composable
+private fun Composer(
+    text: String,
+    placeholder: String,
+    running: Boolean,
+    canSend: Boolean,
+    onText: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedTextField(
+            value = text, onValueChange = onText, placeholder = { Text(placeholder, color = tokens.muted) },
+            shape = Corner, maxLines = 5, modifier = Modifier.weight(1f),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = tokens.text, unfocusedBorderColor = tokens.lineStrong,
+                focusedTextColor = tokens.text, unfocusedTextColor = tokens.text, cursorColor = tokens.text,
+            ),
+        )
+        val active = running || (canSend && text.isNotBlank())
+        val label = if (running) "Stop the answer" else "Send"
+        Box(
+            Modifier.size(52.dp).background(if (active) LiveRed else tokens.line, CircleShape)
+                .clickable(enabled = active, role = Role.Button) { if (running) onStop() else onSend() }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (running) Box(Modifier.size(14.dp).background(Color.White, SmallCornerTiny))
+            else Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = if (active) Color.White else tokens.muted, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+/** The stop square's slight rounding. */
+private val SmallCornerTiny = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)

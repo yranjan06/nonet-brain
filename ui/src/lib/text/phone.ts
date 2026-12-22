@@ -14,18 +14,9 @@ export const phone = {
   // Words only the phones show.
   'network.allow': 'Allow',
   'plan.applying': 'Applying…',
-  'plan.applyFailed': 'The plan could not be applied. Try again.',
   'machine.choices.hint': 'In the order the plan decides them. A value you set stays yours until you give it back.',
   // Android's metrics records: shared through the system's share sheet, and read against each other.
   'metrics.records.share': 'Share',
-  'metrics.records.selected': '{n} selected',
-  'metrics.records.correlate.open': 'Side by side',
-  'metrics.records.correlate.pick': 'Figures ({n})',
-  'metrics.records.correlate.pivot': 'the one the others are read against',
-  'metrics.records.config': 'What it ran with',
-  'metrics.records.config.help': 'The top of every record: the settings the model was loaded with, beside what it then measured. Two records whose engine or settings differ are two experiments, not one comparison.',
-  'metrics.records.config.waiting': 'The settings are explained once the engine is running.',
-  'choose.off': 'Back to a message',
   // iOS: "this phone" where the web says "this computer" or "this browser".
   'composer.placeholder': 'Ask this phone…',
   'conversation.imported.one': 'Your earlier conversation was moved from this phone to the engine, where every conversation is kept.',
@@ -64,7 +55,6 @@ export const phone = {
   'setup.other.have': 'Use a gguf file on this phone',
   'setup.download.keep': 'You can use the phone meanwhile; the model loads by itself when the download ends.',
   'setup.starting.help': 'The engine measures this phone once, then loads the model. The conversation opens by itself.',
-  'setup.have': 'Already have a gguf file? Pick it on the phone',
   'setup.machine.title': 'This phone can hold {size} of a model in memory.',
   'setup.machine.unknown': 'How much of a model this phone can hold is not measured yet.',
   // Where a decision of the plan came from, beside it.

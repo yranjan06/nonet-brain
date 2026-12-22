@@ -9,10 +9,43 @@
 #include "bmoe/planner.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <mutex>
+#include <string>
+#include <system_error>
 #include <vector>
 
 namespace bmoe::server {
+
+namespace {
+
+// The storage facts measured on a model file, kept while the server runs: a model loaded again (Fast,
+// Smart, Fast on a phone) is planned without reading its storage again. Keyed by the file's path,
+// size and modification time, so a replaced file is measured anew; a new server measures afresh,
+// since a phone's storage speed moves from one hour to the next.
+struct StorageMemo {
+    std::string path;
+    std::uintmax_t size = 0;
+    std::int64_t mtime = 0;
+    StorageFacts facts;
+};
+
+std::mutex g_storage_mu;
+std::vector<StorageMemo> g_storage;
+
+bool file_stamp(const std::string & path, std::uintmax_t & size, std::int64_t & mtime) {
+    std::error_code ec;
+    size = std::filesystem::file_size(path, ec);
+    if (ec) return false;
+    const auto t = std::filesystem::last_write_time(path, ec);
+    if (ec) return false;
+    mtime = (std::int64_t) t.time_since_epoch().count();
+    return true;
+}
+
+} // namespace
 
 bool planner_available() {
     return true;
@@ -126,6 +159,21 @@ PlanOutcome make_plan(const RunConfig & cfg,
     AutoPlanOptions opt;
     opt.probe_io = true;
     opt.probe_mem = false;
+    // Storage this server already measured on the same file: handed back instead of read again.
+    StorageFacts known;
+    std::uintmax_t size = 0;
+    std::int64_t mtime = 0;
+    const bool stamped = file_stamp(cfg.model_path, size, mtime);
+    if (stamped) {
+        std::lock_guard<std::mutex> lock(g_storage_mu);
+        for (const StorageMemo & m : g_storage) {
+            if (m.path == cfg.model_path && m.size == size && m.mtime == mtime) {
+                known = m.facts;
+                opt.storage_known = &known;
+                break;
+            }
+        }
+    }
     opt.routing = routing;
     opt.knobs = knobs;
     // A person who cancels or unloads during the measuring: probe_and_plan reads it between stages
@@ -143,6 +191,14 @@ PlanOutcome make_plan(const RunConfig & cfg,
         };
     auto basis = std::make_shared<PlanBasis>();
     basis->facts = probe_and_plan(cfg, req, opt);
+    // A measurement that ran (not one handed back, nor one a stop cut short) is kept for the next load.
+    if (stamped && opt.storage_known == nullptr && !basis->facts.hw.storage.rate_curve.empty()) {
+        std::lock_guard<std::mutex> lock(g_storage_mu);
+        g_storage.erase(std::remove_if(g_storage.begin(), g_storage.end(),
+                                       [&](const StorageMemo & m) { return m.path == cfg.model_path; }),
+                        g_storage.end());
+        g_storage.push_back({cfg.model_path, size, mtime, basis->facts.hw.storage});
+    }
     // dt:srv.plan.stopped
     if (stop && stop->load(std::memory_order_relaxed)) {
         o.error = "the measurement was stopped";

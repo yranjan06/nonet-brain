@@ -45,6 +45,4 @@ object FileRole {
     /** The models first, the companion files after them, each in the order given. */
     fun <T> split(items: List<T>, role: (T) -> String): Pair<List<T>, List<T>> = items.partition { !isCompanion(role(it)) }
 
-    /** The date part of an ISO timestamp, "" when there is none. */
-    fun isoDate(ts: String): String = if (Regex("^\\d{4}-\\d{2}-\\d{2}").containsMatchIn(ts)) ts.take(10) else ""
 }

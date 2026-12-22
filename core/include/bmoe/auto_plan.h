@@ -42,6 +42,12 @@ struct AutoPlanOptions {
     // knob the storage decides keeps its default as unprobed.
     bool probe_io = true;
 
+    // Storage facts this process already measured on the same expert file, handed back by the
+    // front-end that kept them: used in place of measuring again (probe_io still on). A server on a
+    // phone keeps them while it runs, so loading a model again does not read the storage again (about
+    // 20 s on a 6 GB phone with UFS 2.2 storage). Null: measure.
+    const StorageFacts * storage_known = nullptr;
+
     // Measure what this machine lets a process KEEP by holding memory until the kernel takes some
     // back (probe_headroom's active mode), instead of estimating it. Intrusive by nature - seconds
     // of real pressure on the machine - so it is never on unless a person asked for it.

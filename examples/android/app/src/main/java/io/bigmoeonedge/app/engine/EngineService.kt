@@ -80,6 +80,12 @@ class ServerProcess(private val ctx: Context) {
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 
+        // On the big cores only, where the phone has two kinds: unpinned, Android moves the compute
+        // threads onto the small cores (see BigCores). taskset is the system's own tool; without it
+        // the engine starts as before.
+        val big = BigCores.list()
+        if (big.isNotEmpty() && File(TASKSET).canExecute()) argv.addAll(0, listOf(TASKSET, BigCores.mask(big)))
+
         val pb = ProcessBuilder(argv)
         pb.redirectErrorStream(false)
         // The engine's own directory first: the backends are modules there, and a module whose
@@ -196,6 +202,7 @@ class ServerProcess(private val ctx: Context) {
         private const val EXIT_GRACE_MS = 3000L
         private const val EXIT_FORCE_MS = 3000L
         private const val PORT_POLL_MS = 50L
+        private const val TASKSET = "/system/bin/taskset"
     }
 }
 
@@ -236,7 +243,10 @@ class EngineService : Service() {
                 if (watcher == null) watcher = scope.launch { follow() }
             }
             else -> {
-                startForeground(NOTIF_ID, notification("Starting the engine…"))
+                // The app asks for the engine every time it comes to the front: a running engine keeps
+                // the line it shows, rather than reading "Starting" until its state next changes.
+                val running = server?.process?.isAlive == true
+                startForeground(NOTIF_ID, notification(if (running) statusText(Engine.current) else "Starting the engine…"))
                 lifecycle { startServer() }
                 if (watcher == null) watcher = scope.launch { follow() }
             }
@@ -278,18 +288,21 @@ class EngineService : Service() {
         Engine.state.map { Triple(it.serverUp, it.info?.state, it.info?.generating == true) }
             .distinctUntilChanged()
             .collect { (up, state, generating) ->
-                val text = when {
-                    !up -> "Engine not running"
-                    generating -> "Generating…"
-                    state == "planning" -> "Measuring the phone…"
-                    state == "loading" -> "Loading model…"
-                    state == "ready" -> "Model ready"
-                    state == "error" -> "Engine error"
-                    else -> "Engine ready"
-                }
-                runCatching { notify(text) }
+                runCatching { notify(statusText(up, state, generating)) }
                 if (generating) acquireWake() else releaseWake()
             }
+    }
+
+    private fun statusText(e: EngineUi) = statusText(e.serverUp, e.info?.state, e.info?.generating == true)
+
+    private fun statusText(up: Boolean, state: String?, generating: Boolean) = when {
+        !up -> "Engine not running"
+        generating -> "Generating…"
+        state == "planning" -> "Measuring the phone…"
+        state == "loading" -> "Loading model…"
+        state == "ready" -> "Model ready"
+        state == "error" -> "Engine error"
+        else -> "Engine ready"
     }
 
     @Synchronized
@@ -331,7 +344,7 @@ class EngineService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Engine", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("BigMoeOnEdge")
+            .setContentTitle("NoNet Brain")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)

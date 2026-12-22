@@ -8,16 +8,16 @@ import androidx.compose.ui.text.font.FontWeight
 import io.bigmoeonedge.app.R
 
 /** Titles and the wordmark. */
-val DisplayFont = FontFamily(Font(R.font.onest_bold, FontWeight(700), FontStyle.Normal), Font(R.font.onest_extrabold, FontWeight(800), FontStyle.Normal))
+val DisplayFont = FontFamily(Font(R.font.space_grotesk_bold, FontWeight(700), FontStyle.Normal))
 
 /** Every word the app shows. */
-val TextFont = FontFamily(Font(R.font.onest_regular, FontWeight(400), FontStyle.Normal), Font(R.font.onest_medium, FontWeight(500), FontStyle.Normal), Font(R.font.onest_semibold, FontWeight(600), FontStyle.Normal), Font(R.font.onest_bold, FontWeight(700), FontStyle.Normal))
+val TextFont = FontFamily(Font(R.font.mukta_regular, FontWeight(400), FontStyle.Normal), Font(R.font.mukta_medium, FontWeight(500), FontStyle.Normal), Font(R.font.mukta_semibold, FontWeight(600), FontStyle.Normal), Font(R.font.mukta_bold, FontWeight(700), FontStyle.Normal))
 
 /** Labels, the navigation, badges. */
-val CapsFont = FontFamily(Font(R.font.onest_medium, FontWeight(500), FontStyle.Normal), Font(R.font.onest_semibold, FontWeight(600), FontStyle.Normal))
+val CapsFont = FontFamily(Font(R.font.mukta_medium, FontWeight(500), FontStyle.Normal), Font(R.font.mukta_semibold, FontWeight(600), FontStyle.Normal))
 
 /** Code, a path, a key, a diff. */
-val MonoFont = FontFamily(Font(R.font.jetbrains_mono_regular, FontWeight(400), FontStyle.Normal), Font(R.font.jetbrains_mono_bold, FontWeight(700), FontStyle.Normal))
+val MonoFont = FontFamily(Font(R.font.ibm_plex_mono_regular, FontWeight(400), FontStyle.Normal), Font(R.font.ibm_plex_mono_bold, FontWeight(700), FontStyle.Normal))
 
 /** The one measured figure a view shows large (the speed): figures only, never words. */
-val ReadoutFont = FontFamily(Font(R.font.doto_extrabold, FontWeight(800), FontStyle.Normal))
+val ReadoutFont = FontFamily(Font(R.font.space_grotesk_light, FontWeight(300), FontStyle.Normal))

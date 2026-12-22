@@ -14,15 +14,31 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.HorizontalDivider
+import io.bigmoeonedge.app.ui.tokens
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.bigmoeonedge.app.ui.MonoFont
+import io.bigmoeonedge.app.ui.TabMark
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,9 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.data.AppPrefs
+import io.bigmoeonedge.app.engine.BigCores
 import io.bigmoeonedge.app.engine.Engine
-import io.bigmoeonedge.app.engine.onMachine
 import io.bigmoeonedge.app.text.Words
 import io.bigmoeonedge.app.ui.ChatNav
 import io.bigmoeonedge.app.ui.BmoeTheme
@@ -53,13 +70,11 @@ import io.bigmoeonedge.app.ui.SetupScreen
 import io.bigmoeonedge.app.data.Setup
 import io.bigmoeonedge.app.ui.MetricsScreen
 import io.bigmoeonedge.app.ui.ModelsScreen
-import io.bigmoeonedge.app.ui.PlanScreen
-import io.bigmoeonedge.app.ui.SettingsScreen
 import io.bigmoeonedge.app.ui.rememberImeVisible
 
 /**
- * The app: four screens in the bar over the one engine (chat, machine, models, settings), plus metrics,
- * opened from Settings once its recording is on; each a client of bmoe-server on loopback. The server starts
+ * NoNet Brain: three screens in the bar over the one engine (chat, the engine's live figures, models),
+ * plus the first run; each a client of bmoe-server on loopback. The server starts
  * with the app (plain chat: `--chat-only`) and stays up in a foreground service; the model it
  * holds is loaded from Models.
  */
@@ -75,13 +90,25 @@ class MainActivity : ComponentActivity() {
             requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         Chat.init(this)
-        Engine.start(this)
+        LanguageStats.init(this)
+        // The engine is started in onStart, which follows every onCreate.
         setContent {
             val theme by AppPrefs.theme(this).collectAsStateWithLifecycle()
-            BmoeTheme(AppPrefs.paletteFor(theme, isSystemInDarkTheme())) {
+            // NoNet Brain is paper and ink whatever the system theme: the look was designed light only.
+            BmoeTheme(AppPrefs.paletteFor(theme, systemDark = false)) {
                 Surface(color = MaterialTheme.colorScheme.background) { Root() }
             }
         }
+    }
+
+    /**
+     * Back in front: the engine is started again if it went away meanwhile (MIUI ends a background
+     * service with its process, and the activity, kept, never runs onCreate again). Starting a
+     * running engine does nothing.
+     */
+    override fun onStart() {
+        super.onStart()
+        Engine.start(this)
     }
 }
 
@@ -98,52 +125,41 @@ private val MachineIcon: ImageVector = ImageVector.Builder("machine", 24.dp, 24.
     }
 }.build()
 
-/**
- * A screen and the bar item that shows it as current. NoNet Brain's bar is Chat, Engine (the live
- * figures) and Models; the Wizard and Settings stay reachable from links but have no item of their own.
- */
+/** A screen and the bar item that shows it as current. NoNet Brain's bar: Chat, Engine (the live figures), Models. */
 private enum class Screen(val label: String, val icon: ImageVector?) {
     CHAT("Chat", Icons.Filled.Email),
     METRICS("Engine", MachineIcon),
     MODELS("Models", Icons.AutoMirrored.Filled.List),
-    /** The plan, shown as the machine it runs on (docs/screens.md, "Wizard (the plan)"). */
-    PLAN(Words.t("nav.plan"), null),
-    SETTINGS("Settings", null),
     /** The first run: getting a first model onto the phone. Under Models, where it would otherwise be found. */
     SETUP("Get started", null),
 }
 
 /** The bar item lit while [this] is shown. */
 private val Screen.barItem: Screen get() = when (this) {
-    Screen.PLAN -> Screen.METRICS
-    Screen.SETTINGS -> Screen.CHAT
     Screen.SETUP -> Screen.MODELS
     else -> this
 }
 
 /**
  * The defaults NoNet Brain was measured with on a 6 GB phone with two big cores: no thinking span (it
- * delays every answer by a minute or more), a 1500 MiB expert cache, two compute threads. Each is set
- * once, and never over a value the person set themselves.
+ * delays every answer by a minute or more), a 1500 MiB expert cache, one compute thread per big core
+ * (the engine runs on those alone, see BigCores), and an answer cap, so a small model that falls into
+ * a loop stops instead of running for minutes. Sampling is left as measured: a repeat penalty would
+ * change the 8B model's Hindi answers too. Each is set once, and never over a value the person set
+ * themselves.
  */
-private val NONET_DEFAULTS: Map<String, Any> = mapOf("think" to false, "cache-mb" to 1500, "threads" to 2)
+private val NONET_DEFAULTS: Map<String, Any> = mapOf(
+    "think" to false,
+    "cache-mb" to 1500,
+    "threads" to (BigCores.list().size.takeIf { it > 0 } ?: 2),
+    "n-predict" to 1024,
+)
 
 @Composable
 private fun Root() {
     var screen by rememberSaveable { mutableStateOf(Screen.CHAT) }
-    // The setting a link points at (the Plan screen, the context warning): Settings lands on it.
-    var settingTarget by rememberSaveable { mutableStateOf("") }
-    // A setting about how this machine runs the model lives on Machine: a link to one lands on its step there.
-    var planTarget by rememberSaveable { mutableStateOf("") }
-    val openSetting = { key: String ->
-        if (Engine.state.value.params?.firstOrNull { it.key == key }?.onMachine() == true) {
-            planTarget = key
-            screen = Screen.PLAN
-        } else {
-            settingTarget = key
-            screen = Screen.SETTINGS
-        }
-    }
+    // NoNet Brain has no settings screen: a link to a setting (the context warning) opens the Engine figures.
+    val openSetting = { _: String -> screen = Screen.METRICS }
     // With nothing on the phone and nothing coming there is nothing to chat with: the first listing of
     // a launch then opens the first run instead. Once: a person who then goes to Chat stays there.
     var firstListingSeen by rememberSaveable { mutableStateOf(false) }
@@ -156,8 +172,7 @@ private fun Root() {
             screen = Screen.SETUP
         }
     }
-    // NoNet Brain does not jump to the Wizard when a measurement or a load starts: the status line
-    // shows its progress, and the Wizard stays one link away.
+    // A measurement or a load shows its progress in the status line; there is no Wizard to jump to.
     val config by remember { Engine.state.map { it.config }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     LaunchedEffect(config) {
         val c = config ?: return@LaunchedEffect
@@ -178,15 +193,28 @@ private fun Root() {
             // The status line sits on every screen, above the bar a thumb reaches: one place, one look.
             if (!typing) Column {
                 EngineStatusLine(onChat = screen == Screen.CHAT, onOpenModels = { screen = Screen.MODELS }, onOpenSetting = openSetting)
-                NavigationBar {
+                // The bar is paper with a hairline above it; the screens in mono caps, the current one
+                // marked by a short rule beneath, as the line-art panels mark a tab.
+                HorizontalDivider(color = tokens.lineStrong, thickness = 1.dp)
+                Row(Modifier.fillMaxWidth().background(tokens.bg).navigationBarsPadding().height(56.dp)) {
                     Screen.values().forEach { s ->
-                        val icon = s.icon ?: return@forEach
-                        NavigationBarItem(
-                            selected = screen.barItem == s,
-                            onClick = { screen = s },
-                            icon = { Icon(icon, contentDescription = s.label) },
-                            label = { Text(s.label) },
-                        )
+                        if (s.icon == null) return@forEach
+                        val on = screen.barItem == s
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .clickable(role = Role.Tab) { screen = s }
+                                .semantics { selected = on },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                s.label.uppercase(), fontFamily = MonoFont, fontSize = 11.sp, letterSpacing = 1.5.sp,
+                                fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                                color = if (on) tokens.text else tokens.muted,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            TabMark(on)
+                        }
                     }
                 }
             }
@@ -198,18 +226,10 @@ private fun Root() {
                 m,
                 ChatNav(
                     openModels = { screen = Screen.MODELS }, openSetting = openSetting,
-                    openPlan = { screen = Screen.PLAN }, openMetrics = { screen = Screen.METRICS },
+                    openPlan = { screen = Screen.METRICS }, openMetrics = { screen = Screen.METRICS },
                 ),
             )
             Screen.MODELS -> ModelsScreen(m, onOpenChat = { screen = Screen.CHAT })
-            Screen.PLAN -> PlanScreen(
-                m, onOpenSetting = openSetting, onOpenModels = { screen = Screen.MODELS },
-                target = planTarget, onLanded = { planTarget = "" },
-            )
-            Screen.SETTINGS -> SettingsScreen(
-                m, target = settingTarget, onLanded = { settingTarget = "" }, onOpenMetrics = { screen = Screen.METRICS },
-                onOpenMachine = { screen = Screen.PLAN },
-            )
             Screen.METRICS -> MetricsScreen(m, onBack = { screen = Screen.CHAT })
             Screen.SETUP -> SetupScreen(m, onOpenChat = { screen = Screen.CHAT }, onOpenModels = { screen = Screen.MODELS })
         }

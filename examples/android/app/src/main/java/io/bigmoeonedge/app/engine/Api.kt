@@ -77,14 +77,9 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
 
     fun models(): JSONObject = getJson("/api/models", QUICK_MS)
 
-    // ── a model from a Hugging Face repository (the server lists, inspects and adds; the app downloads) ──
-    fun hfSearch(body: JSONObject): JSONObject = send("POST", "/api/hf/search", body, SLOW_MS)
-    fun hfModels(body: JSONObject): JSONObject = send("POST", "/api/hf/models", body, SLOW_MS)
-    fun hfInspect(body: JSONObject): JSONObject = send("POST", "/api/hf/inspect", body, SLOW_MS)
 
     /** A catalog entry's header against this phone, before its download. */
     fun inspectEntry(id: String): JSONObject = send("POST", "/api/models/inspect", JSONObject().put("id", id), SLOW_MS)
-    fun hfAdd(body: JSONObject): JSONObject = send("POST", "/api/hf/add", body, SLOW_MS)
     /** Models found at the publishers the server's sources name, answered from what it keeps. */
     fun discover(): JSONObject = getJson("/api/discover", SLOW_MS)
     fun removeAdded(id: String): JSONObject = send("DELETE", "/api/hf/entry/" + java.net.URLEncoder.encode(id, "UTF-8"), null, QUICK_MS)
@@ -94,8 +89,6 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
     fun deleteLocal(name: String): JSONObject =
         send("DELETE", "/api/models/local/" + name.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }, null, QUICK_MS)
 
-    /** A direct link to a gguf becomes a catalog entry; the server asks the host for each file's size. */
-    fun addUrl(url: String): JSONObject = send("POST", "/api/models/url", JSONObject().put("url", url), SLOW_MS)
     fun plan(measure: Boolean): JSONObject = getJson(if (measure) "/api/plan?measure=1" else "/api/plan?cached=1", SLOW_MS)
     /**
      * The plan into the settings. With [load] the server also opens the plan's model when it is not
@@ -112,11 +105,6 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
 
     // ── per-token metrics records and the engine's log (written and kept by the server) ──
 
-    fun metricsRecords(): JSONObject = getJson("/api/metrics/records", QUICK_MS)
-    fun setMetricsRecording(on: Boolean): JSONObject = send("POST", "/api/metrics/recording", JSONObject().put("on", on), QUICK_MS)
-    /** One record's CSV text: small (a row per token), so it is read whole. */
-    fun metricsRecord(name: String): String = get("/api/metrics/records/" + seg(name), SLOW_MS)
-    fun deleteMetricsRecord(name: String): JSONObject = send("DELETE", "/api/metrics/records/" + seg(name), null, QUICK_MS)
     /** The last [lines] lines the server logged, oldest first. */
     fun log(lines: Int): JSONObject = getJson("/api/log?lines=$lines", QUICK_MS)
 
@@ -134,9 +122,6 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
     fun sendMessage(id: String, text: String, images: List<String> = emptyList(), think: Boolean? = null): JSONObject =
         send("POST", "/api/conversations/" + seg(id) + "/messages", ItemReducer.messageBody(text, images, think), QUICK_MS)
 
-    /** Drops [item] and what follows it, then sends [text] and [images] in its place: edit, and Answer again. */
-    fun editMessage(id: String, item: String, text: String, images: List<String> = emptyList()): JSONObject =
-        send("POST", "/api/conversations/" + seg(id) + "/edit", ItemReducer.editBody(item, text, images), QUICK_MS)
 
     // A stop answers once the run has stopped: a generation ends at its next token.
     /** What the model reads before conversation [id] (#625): `text`, `own`, `tokens` (or null), `external`. */
@@ -181,13 +166,6 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
         stream("GET", "/api/events", null, onEvent, keepGoing, EVENTS_READ_TIMEOUT_MS)
     }
 
-    /**
-     * `POST /v1/chat/completions` with `stream: true`: every `data:` payload goes to [onData] as
-     * it arrives, `[DONE]` included. A 4xx/5xx is an [ApiException] before anything streams.
-     */
-    fun chatStream(body: JSONObject, onData: (String) -> Unit, keepGoing: () -> Boolean) {
-        stream("POST", "/v1/chat/completions", body, { onData(it.data) }, keepGoing, NO_TIMEOUT)
-    }
 
     // ── plumbing ──
 
