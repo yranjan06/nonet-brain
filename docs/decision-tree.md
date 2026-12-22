@@ -870,6 +870,7 @@ flowchart TD
     plan_facts_gate["<b>plan.facts.gate</b><br/>Time the gate GEMV (route-ahead only)"]
     plan_facts_stop["<b>plan.facts.stop</b><br/>A cancelled measurement stops at a stage boundary"]
     plan_facts_storage["<b>plan.facts.storage</b><br/>Measure the storage"]
+    plan_facts_storage_known["<b>plan.facts.storage.known</b><br/>Storage facts this process already measured"]
     plan_facts_backend_variant["<b>plan.facts.backend-variant</b><br/>Pick a scored backend variant or the base module"]
     plan_facts_backends["<b>plan.facts.backends</b><br/>Which backend of a card the fitter sees"]
     plan_fit_host_only["<b>plan.fit.host-only</b><br/>A run on the cores is fitted on the cores"]
@@ -932,6 +933,7 @@ flowchart TD
     plan_spec["<b>plan.spec</b><br/>A model drafts where its verify is priced faster than no draft"]
     plan_spec_sides["<b>plan.spec.sides</b><br/>Which draft, or none: lost, untimed, measured"]
     plan_spec_off_windows["<b>plan.spec.off-windows</b><br/>The decode without a draft is timed in a drafting load's windows"]
+    plan_facts_storage --> plan_facts_storage_known
     plan_give_way -->|"cache under one cycle"| plan_give_way_checkpoints
     plan_give_way -->|"still under one cycle"| plan_give_way_ctx
     plan_shared_cache -->|"the cache side is priced (and wherever a draft's step cost reads a device cache's miss path)"| plan_shared_cache_copied
@@ -1078,14 +1080,24 @@ flowchart TD
 #### `plan.facts.storage` — Measure the storage
 - parent: —
 - code: `core/src/plan/auto_plan.cpp` · `probe_and_plan`
-- condition: `if (opt.probe_io)`
-- yes → the probe measures, on the expert file:
+- condition: `if (opt.probe_io) {`
+- yes → the probe measures, on the expert file (unless the front-end hands back facts it measured, `plan.facts.storage.known`):
   - the read rate per lane and slice;
   - whether direct I/O works;
   - whether the mapping serialises reads;
   - the refault rate.
 - no (`--no-probe-io`) → storage is unprobed, and the rules that need it keep their defaults.
 - The server always probes.
+
+#### `plan.facts.storage.known` — Storage facts this process already measured
+- parent: `plan.facts.storage`
+- code: `core/src/plan/auto_plan.cpp` · `probe_and_plan`
+- condition: `if (opt.storage_known)`
+- yes → the facts the front-end kept for this expert file (same path, size and modification time,
+  measured earlier in the same process) are used, and the storage is not read again.
+- no → the probe measures.
+- The server keeps them while it runs (server/planner_adapter.cpp), so a model loaded again plans in
+  seconds; a new server measures afresh.
 
 #### `plan.facts.backend-variant` — Pick a scored backend variant or the base module
 - parent: —
