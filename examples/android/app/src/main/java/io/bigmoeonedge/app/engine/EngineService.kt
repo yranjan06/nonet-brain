@@ -80,6 +80,12 @@ class ServerProcess(private val ctx: Context) {
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 
+        // On the big cores only, where the phone has two kinds: unpinned, Android moves the compute
+        // threads onto the small cores (see BigCores). taskset is the system's own tool; without it
+        // the engine starts as before.
+        val big = BigCores.list()
+        if (big.isNotEmpty() && File(TASKSET).canExecute()) argv.addAll(0, listOf(TASKSET, BigCores.mask(big)))
+
         val pb = ProcessBuilder(argv)
         pb.redirectErrorStream(false)
         // The engine's own directory first: the backends are modules there, and a module whose
@@ -196,6 +202,7 @@ class ServerProcess(private val ctx: Context) {
         private const val EXIT_GRACE_MS = 3000L
         private const val EXIT_FORCE_MS = 3000L
         private const val PORT_POLL_MS = 50L
+        private const val TASKSET = "/system/bin/taskset"
     }
 }
 

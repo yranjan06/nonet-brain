@@ -45,6 +45,7 @@ import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.data.AppPrefs
+import io.bigmoeonedge.app.engine.BigCores
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.text.Words
 import io.bigmoeonedge.app.ui.ChatNav
@@ -77,13 +78,23 @@ class MainActivity : ComponentActivity() {
         }
         Chat.init(this)
         LanguageStats.init(this)
-        Engine.start(this)
+        // The engine is started in onStart, which follows every onCreate.
         setContent {
             val theme by AppPrefs.theme(this).collectAsStateWithLifecycle()
             BmoeTheme(AppPrefs.paletteFor(theme, isSystemInDarkTheme())) {
                 Surface(color = MaterialTheme.colorScheme.background) { Root() }
             }
         }
+    }
+
+    /**
+     * Back in front: the engine is started again if it went away meanwhile (MIUI ends a background
+     * service with its process, and the activity, kept, never runs onCreate again). Starting a
+     * running engine does nothing.
+     */
+    override fun onStart() {
+        super.onStart()
+        Engine.start(this)
     }
 }
 
@@ -117,10 +128,18 @@ private val Screen.barItem: Screen get() = when (this) {
 
 /**
  * The defaults NoNet Brain was measured with on a 6 GB phone with two big cores: no thinking span (it
- * delays every answer by a minute or more), a 1500 MiB expert cache, two compute threads. Each is set
- * once, and never over a value the person set themselves.
+ * delays every answer by a minute or more), a 1500 MiB expert cache, one compute thread per big core
+ * (the engine runs on those alone, see BigCores), and an answer cap, so a small model that falls into
+ * a loop stops instead of running for minutes. Sampling is left as measured: a repeat penalty would
+ * change the 8B model's Hindi answers too. Each is set once, and never over a value the person set
+ * themselves.
  */
-private val NONET_DEFAULTS: Map<String, Any> = mapOf("think" to false, "cache-mb" to 1500, "threads" to 2)
+private val NONET_DEFAULTS: Map<String, Any> = mapOf(
+    "think" to false,
+    "cache-mb" to 1500,
+    "threads" to (BigCores.list().size.takeIf { it > 0 } ?: 2),
+    "n-predict" to 1024,
+)
 
 @Composable
 private fun Root() {

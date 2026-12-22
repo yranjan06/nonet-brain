@@ -2827,8 +2827,8 @@ flowchart TD
 - parent: `req.render`
 - when: chat
 - code: `core/src/engine/thinking_control.cpp` · `build_turn_inputs`
-- condition: `if (!think && ctl == ThinkControl::Prefill) {`
-- The answer then starts after an empty reasoning block.
+- condition: `if (!think && (ctl == ThinkControl::Prefill || ctl == ThinkControl::None)) {`
+- The answer then starts after an empty reasoning block. In NoNet Brain a model probed as `None` (LFM2.5) gets it too: measured on a 6 GB phone it then answers at once, and any reasoning it still writes lands in the visible answer.
 
 #### `req.render.effort` — The reasoning effort passed to the template, or not
 - parent: `req.render`

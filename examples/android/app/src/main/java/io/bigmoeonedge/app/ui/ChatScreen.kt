@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -258,7 +259,7 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
     // is followed again once they come back down.
     var follow by remember { mutableStateOf(true) }
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) follow = false else if (!list.canScrollForward) follow = true }
-    LaunchedEffect(items.size, items.lastOrNull()?.text?.length) {
+    LaunchedEffect(items.size, items.lastOrNull()?.text?.length, items.lastOrNull()?.reasoning?.length) {
         if (items.isNotEmpty() && follow) list.scrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
     }
     // A new message from the person always brings the end into view.
@@ -288,8 +289,15 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
 private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
     val clipboard = LocalClipboardManager.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (item.text.isEmpty() && item.streaming) Text("…", color = tokens.muted)
-        else ChatMarkdown(item.text, fontSize = 17.sp)
+        // What the model reasoned is never hidden: live while it is all there is, folded once done.
+        if (item.reasoning.isNotBlank()) Thinking(item.reasoning, live = item.streaming && item.text.isEmpty())
+        when {
+            item.text.isEmpty() && item.streaming -> if (item.reasoning.isBlank()) Text("…", color = tokens.muted)
+            // Plain text while it streams: laying the whole answer out as markdown again for every new
+            // token took a full core on the phone and slowed the engine beside it. Markdown once, at the end.
+            item.streaming -> Text(item.text, fontSize = 17.sp, lineHeight = 27.2.sp) // ChatMarkdown's 1.6
+            else -> ChatMarkdown(item.text, fontSize = 17.sp)
+        }
         // While it writes, a blinking ink block where the next word lands.
         if (item.streaming) {
             val blink = rememberInfiniteTransition(label = "cursor")
@@ -312,6 +320,29 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
     }
 }
 
+/**
+ * The model's reasoning, in the muted ink of a margin note. While it is all the model has written, its
+ * newest lines show as they come; once the answer starts, it folds to one line that opens on a tap.
+ */
+@Composable
+private fun Thinking(reasoning: String, live: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    val words = reasoning.trim().split(Regex("\\s+")).size
+    Column(
+        Modifier.fillMaxWidth().border(BorderStroke(1.dp, tokens.lineStrong), Square)
+            .clickable(enabled = !live) { open = !open }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val head = if (live) "THINKING · $words words" else "THOUGHT · $words words · ${if (open) "hide" else "show"}"
+        Text(head, fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted)
+        if (live) Text(reasoning.trim().takeLast(LIVE_CHARS), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted, maxLines = 6)
+        else if (open) Text(reasoning.trim(), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted)
+    }
+}
+
+/** How much of the newest reasoning shows while it streams: a few lines, not the whole trace. */
+private const val LIVE_CHARS = 360
+
 @Composable
 private fun Composer(
     text: String,
@@ -331,10 +362,16 @@ private fun Composer(
             value = text, onValueChange = onText, placeholder = { Text(placeholder) },
             shape = Square, maxLines = 5, modifier = Modifier.weight(1f),
         )
+        // Material's 24 dp side padding left a 72 dp button too little room, and the label wrapped
+        // ("Sen d"): a narrower padding and one line.
+        val pad = PaddingValues(horizontal = 8.dp)
+        val size = Modifier.size(width = 76.dp, height = 52.dp)
         if (running) {
-            OutlinedButton(onClick = onStop, shape = Square, modifier = Modifier.size(width = 72.dp, height = 52.dp)) { Text("Stop") }
+            OutlinedButton(onClick = onStop, shape = Square, contentPadding = pad, modifier = size) { Text("Stop", maxLines = 1, softWrap = false) }
         } else {
-            Button(onClick = onSend, enabled = canSend && text.isNotBlank(), shape = Square, colors = primaryButtonColors(), modifier = Modifier.size(width = 72.dp, height = 52.dp)) { Text("Send") }
+            Button(onClick = onSend, enabled = canSend && text.isNotBlank(), shape = Square, colors = primaryButtonColors(), contentPadding = pad, modifier = size) {
+                Text("Send", maxLines = 1, softWrap = false)
+            }
         }
     }
 }

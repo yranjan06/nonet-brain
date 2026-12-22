@@ -205,8 +205,12 @@ bool build_turn_inputs(common_chat_templates_inputs & inputs,
     // those, close the reasoning span in the prompt instead, so the model resumes at the first token
     // of its answer with the reasoning already behind it. Which models need this was measured at
     // open() (probe_think_control), not assumed.
+    // NoNet Brain: a model probed as `None` (LFM2.5) gets the closed span too. Measured on a 6 GB
+    // phone, LFM2.5-8B-A1B then starts its Hindi answers at once (~30 s to the first word instead of
+    // minutes of English reasoning); when it does reason past the span, the text lands in the
+    // answer, where the person sees it, rather than in a hidden block.
     // dt:req.render.no-think
-    if (!think && ctl == ThinkControl::Prefill) {
+    if (!think && (ctl == ThinkControl::Prefill || ctl == ThinkControl::None)) {
         add_no_think_prefill(inputs);
         return true;
     }
