@@ -8,33 +8,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
- * The languages NoNet Brain answers in. Every conversation keeps ONE system prompt ([SYSTEM]) and each
- * message carries its language as a short tag at its end ([ask]): changing the system prompt instead
- * made the engine read the whole conversation again before answering (minutes on a phone, which
- * looked like a freeze), and an instruction at the very top lost to the answers below it, so a switch
- * mid-conversation kept the old language. The tag sits right before the answer and costs a few tokens.
+ * The languages NoNet Brain answers in, each with the plain system prompt that asks the model for it.
+ * Tried on the phone (22 Dec) and dropped: one system prompt listing all three languages with the
+ * language tagged on each message. With a Hindi question in Roman letters the model took the list for
+ * a translation task and translated the question instead of answering it. So a conversation keeps one
+ * language: switching starts a new conversation (ChatScreen), which also spares re-reading a long
+ * history under a changed system prompt (minutes on a phone).
  */
-enum class AnswerLanguage(val id: String, val label: String, val tag: String, val placeholder: String) {
-    HINDI("hi", "हिंदी", "Hindi", "कुछ भी पूछिए…"),
-    HINGLISH("hg", "Hinglish", "Hinglish", "Kuch bhi poochiye…"),
-    ENGLISH("en", "English", "English", "Ask anything…");
-
-    /** The person's words as sent: with this language's tag after them, where the model reads it last. */
-    fun ask(text: String): String = text.trimEnd() + "\n\n[Answer in $tag]"
+enum class AnswerLanguage(val id: String, val label: String, val system: String, val placeholder: String) {
+    HINDI("hi", "हिंदी", "Always answer in Hindi, written in the Devanagari script.", "कुछ भी पूछिए…"),
+    HINGLISH(
+        "hg", "Hinglish",
+        "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India.",
+        "Kuch bhi poochiye…",
+    ),
+    ENGLISH("en", "English", "Always answer in English.", "Ask anything…");
 
     companion object {
         fun of(id: String?): AnswerLanguage = values().firstOrNull { it.id == id } ?: HINDI
 
-        /** The one system prompt every conversation keeps, whatever language its messages ask for. */
-        const val SYSTEM =
-            "Answer in the language named in brackets at the end of each message. " +
-                "Hindi: Hindi written in the Devanagari script. " +
-                "Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India. " +
-                "English: English."
+        /** The language whose system prompt this is, if it is one of NoNet Brain's. */
+        fun ofSystem(system: String): AnswerLanguage? = values().firstOrNull { it.system == system }
 
         private val TAG = Regex("\\n*\\[Answer in (Hindi|Hinglish|English)\\]\\s*$")
 
-        /** A message as the person wrote it: the language tag [ask] added is not theirs to read. */
+        /** A message as the person wrote it: messages sent by one test build carried a language tag. */
         fun shown(text: String): String = TAG.replace(text, "")
     }
 }

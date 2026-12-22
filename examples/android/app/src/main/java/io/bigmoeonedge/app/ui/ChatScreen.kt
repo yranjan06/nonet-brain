@@ -126,10 +126,15 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         if (prompt.isEmpty() || chat.running) return
         val l = lang
         LanguageStats.askedIn = l
-        // The language travels with the message (AnswerLanguage.ask); the system prompt stays the same,
-        // so a switch costs no re-reading of the conversation. Older conversations move to it once.
-        val go = { Chat.send(l.ask(prompt), think = false) { ok -> if (ok) text = "" } }
-        if (chat.system != AnswerLanguage.SYSTEM) Chat.setSystem(AnswerLanguage.SYSTEM) { ok -> if (ok) go() } else go()
+        // A conversation keeps one language, asked for in its system prompt. Asking in another language
+        // once it has answers starts a new conversation: the model keeps to the language its earlier
+        // answers are in, and a changed system prompt makes the engine read the whole history again.
+        val go = { Chat.send(prompt, think = false) { ok -> if (ok) text = "" } }
+        if (chat.system == l.system) go()
+        else {
+            if (chat.items.isNotEmpty()) Chat.newConversation()
+            Chat.setSystem(l.system) { ok -> if (ok) go() }
+        }
     }
 
     Column(modifier.fillMaxSize().background(tokens.bg).statusBarsPadding()) {
@@ -182,6 +187,7 @@ private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, load
     if (reading) {
         val todo = (prefill!!.total - prefill.cached).coerceAtLeast(1)
         PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+            Text(model.removeSuffix(".gguf"), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.text, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("READING · ${prefill.processed} / $todo TOKENS", style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -207,12 +213,14 @@ private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, load
     val mbPerTok = t.recentReadMib.takeLast(8).takeIf { it.isNotEmpty() }?.average()
     val head = when {
         loading -> "LOADING THE MODEL…"
-        model.isEmpty() -> "NO MODEL"
+        model.isEmpty() -> "LOAD FAST OR SMART TO START"
         t.recentReadMib.isEmpty() -> "TICKS: THE NEWEST TOKENS"
         streamed -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · MB FROM FLASH"
         else -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · ALL IN RAM"
     }
     PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+        // Which file answers, always in view: Fast and Smart are names, this is the model itself.
+        Text(model.removeSuffix(".gguf").ifEmpty { "no model loaded" }, fontFamily = MonoFont, fontSize = 11.sp, color = tokens.text, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(head, style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
