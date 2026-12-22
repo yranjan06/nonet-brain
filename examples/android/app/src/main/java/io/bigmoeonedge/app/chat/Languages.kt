@@ -8,6 +8,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
+ * Asked of every answer: the 8B model writes about 2 tokens a second on a 6 GB phone, and left to
+ * itself it wrote a Hindi answer of about 1,000 tokens (over ten minutes).
+ */
+private const val BRIEF = " Keep the answer short: a few sentences, unless the person asks for more."
+
+/**
  * The languages NoNet Brain answers in, each with the plain system prompt that asks the model for it.
  * Tried on the phone (22 Dec) and dropped: one system prompt listing all three languages with the
  * language tagged on each message. With a Hindi question in Roman letters the model took the list for
@@ -16,14 +22,14 @@ import org.json.JSONObject
  * history under a changed system prompt (minutes on a phone).
  */
 enum class AnswerLanguage(val id: String, val label: String, val system: String, val placeholder: String) {
-    HINDI("hi", "हिंदी", "Always answer in Hindi, written in the Devanagari script.", "कुछ भी पूछिए…"),
+    HINDI("hi", "हिंदी", "Always answer in Hindi, written in the Devanagari script." + BRIEF, "कुछ भी पूछिए…"),
     HINGLISH(
         "hg", "Hinglish",
         "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India. " +
-            "Use Roman letters only, never the Devanagari script, even when the question is written in Devanagari.",
+            "Use Roman letters only, never the Devanagari script, even when the question is written in Devanagari." + BRIEF,
         "Kuch bhi poochiye…",
     ),
-    ENGLISH("en", "English", "Always answer in English.", "Ask anything…");
+    ENGLISH("en", "English", "Always answer in English." + BRIEF, "Ask anything…");
 
     companion object {
         fun of(id: String?): AnswerLanguage = values().firstOrNull { it.id == id } ?: HINDI
