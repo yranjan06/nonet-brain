@@ -391,7 +391,7 @@ def logo_svg(logo, ground, small=False, mood=None):
     x, y, w, h = logo["box"]
     body = "\n  ".join(logo_svg_shapes(logo, ground, small, mood))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{num(x)} {num(y)} {num(w)} {num(h)}" role="img" aria-labelledby="t">\n'
-            f'  <title id="t">BigMoeOnEdge</title>\n  <!-- {HEADER} -->\n  {body}\n</svg>\n')
+            f'  <title id="t">{logo["wordmark"]["name"]}</title>\n  <!-- {HEADER} -->\n  {body}\n</svg>\n')
 
 
 def wordmark_paths(logo, ground, x0, height):
@@ -444,7 +444,7 @@ def horizontal_svg(logo, ground):
     mark = "\n    ".join(logo_svg_shapes(logo, ground))
     words = "\n  ".join(words)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.1f} {num(bh)}" role="img" aria-labelledby="t">\n'
-            f'  <title id="t">BigMoeOnEdge</title>\n  <!-- {HEADER} -->\n'
+            f'  <title id="t">{logo["wordmark"]["name"]}</title>\n  <!-- {HEADER} -->\n'
             f'  <g transform="translate({num(-bx)} {num(-by)})">\n    {mark}\n  </g>\n  {words}\n</svg>\n')
 
 
@@ -531,7 +531,7 @@ def vector_drawable(logo, ground, small=False, mood=None):
             f'    android:viewportWidth="{num(bw)}"\n    android:viewportHeight="{num(bh)}">\n{body}\n</vector>\n')
 
 
-def launcher_foreground(logo, colour=None, line=None):
+def launcher_foreground(logo, colour=None, line=None, accent=False):
     # An adaptive icon is a 108 dp layer of which a launcher shows the middle 72 through its mask:
     # the mark takes the icon's share of those 72, as on iOS's whole side, in white on the icon's
     # ground (or in the system's colour, for a themed icon).
@@ -540,6 +540,12 @@ def launcher_foreground(logo, colour=None, line=None):
     scale = side / bw
     off = (108 - side) / 2
     body = "\n".join(vector_paths(logo, "dark", scale, -bx + off / scale, -by + off / scale, colour=colour, line=line))
+    cell = logo["icon"].get("accent") if accent else None
+    if cell:  # the one red cell (not on the themed icon, which is one colour by design)
+        ax, ay, aw, ah = cell["cell"]
+        x, y = (ax - bx) * scale + off, (ay - by) * scale + off
+        body += (f'\n    <path android:fillColor="{cell["colour"]}" '
+                 f'android:pathData="M{x:.2f},{y:.2f}h{aw * scale:.2f}v{ah * scale:.2f}h{-aw * scale:.2f}z" />')
     return (f'<?xml version="1.0" encoding="utf-8"?>\n<!-- {HEADER} -->\n'
             '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
             '    android:width="108dp"\n    android:height="108dp"\n'
@@ -656,8 +662,12 @@ def app_icon_svg(logo, gradient=True):
     bx, by, bw, bh = logo["box"]
     k = icon["scale"] * 64 / bw
     off = (64 - bw * k) / 2
-    white = {**logo, "colours": {**logo["colours"], "line-dark": "#FFFFFF"}}
+    white = {**logo, "colours": {**logo["colours"], "line-dark": icon.get("mark", "#FFFFFF")}}
     mark = "\n    ".join(logo_svg_shapes(white, "dark"))
+    accent = icon.get("accent")
+    if accent:  # one whole cell in the accent colour: NoNet Brain's live expert, its one red
+        ax, ay, aw, ah = accent["cell"]
+        mark += f'\n    <rect x="{num(ax)}" y="{num(ay)}" width="{num(aw)}" height="{num(ah)}" fill="{accent["colour"]}"/>'
     if gradient:
         a, b = icon["gradient"]
         ground = (f'<defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="{a}"/>'
@@ -665,7 +675,7 @@ def app_icon_svg(logo, gradient=True):
     else:
         ground = f'<rect width="64" height="64" fill="{icon["ground"]}"/>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">\n'
-            f'  <title id="t">BigMoeOnEdge</title>\n  <!-- {HEADER} -->\n  {ground}\n'
+            f'  <title id="t">{logo["wordmark"]["name"]}</title>\n  <!-- {HEADER} -->\n  {ground}\n'
             f'  <g transform="translate({num(off)} {num(off)}) scale({k:g}) translate({num(-bx)} {num(-by)})">\n    {mark}\n  </g>\n</svg>\n')
 
 
@@ -1156,7 +1166,7 @@ def outputs():
         ANDROID_UI / "Wordmark.kt": kotlin_wordmark(logo),
         ANDROID_RES / "drawable" / "ic_logo.xml": vector_drawable(logo, "light"),
         ANDROID_RES / "drawable" / "ic_logo_ink.xml": vector_drawable(logo, "dark"),
-        ANDROID_RES / "drawable" / "ic_launcher_foreground.xml": launcher_foreground(logo, line="#FFFFFF"),
+        ANDROID_RES / "drawable" / "ic_launcher_foreground.xml": launcher_foreground(logo, line=logo["icon"].get("mark", "#FFFFFF"), accent=True),
         ANDROID_RES / "drawable" / "ic_launcher_monochrome.xml": launcher_foreground(logo, colour="#000000"),
         ANDROID_RES / "values" / "colors.xml": launcher_background(logo),
         ANDROID_RES / "drawable" / "ic_launcher_background.xml": launcher_gradient(logo),

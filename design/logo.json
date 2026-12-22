@@ -2190,12 +2190,22 @@
     "glad_ms": 2000
   },
   "icon": {
-    "ground": "#111111",
+    "ground": "#F2EEE3",
     "scale": 0.62,
     "gradient": [
-      "#111111",
-      "#111111"
-    ]
+      "#F2EEE3",
+      "#F2EEE3"
+    ],
+    "mark": "#151515",
+    "accent": {
+      "cell": [
+        33,
+        8,
+        10.5,
+        10.5
+      ],
+      "colour": "#E1251B"
+    }
   },
   "wordmark": {
     "name": "NoNet Brain",
