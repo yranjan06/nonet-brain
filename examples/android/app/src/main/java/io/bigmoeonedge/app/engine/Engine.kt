@@ -797,6 +797,9 @@ object Engine {
                 if (info.ready && (before?.model?.path != info.model?.path || before?.model?.loadS != info.model?.loadS)) {
                     // A new session: the models list may have changed.
                     scope.launch { refreshModels() }
+                    // The live figures were the previous model's (its speed, cache and flash ticks): a
+                    // freshly loaded model starts from nothing, or Fast shows Smart's cache figures.
+                    if (before?.model?.path != info.model?.path) resetLive()
                     // A new session runs a plan of its own (an auto load's, or the settings as they were).
                     refreshPlan()
                 }

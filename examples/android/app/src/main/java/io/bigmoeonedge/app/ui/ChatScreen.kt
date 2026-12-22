@@ -184,8 +184,10 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
             BraunSwitch(
                 left = "FAST", right = "SMART", rightOn = smartOn,
                 enabled = !engine.loading && !chat.running,
-                onLeft = { if (fast == null) nav.openModels() else loadModel(fast.path, "FAST") },
-                onRight = { if (smart == null) nav.openModels() else loadModel(smart.path, "SMART") },
+                // Before the engine has listed the phone's models (just after launch) a tap waits for the
+                // list instead of sending the person to Models as if the model were missing.
+                onLeft = { if (fast != null) loadModel(fast.path, "FAST") else if (engine.models != null) nav.openModels() },
+                onRight = { if (smart != null) loadModel(smart.path, "SMART") else if (engine.models != null) nav.openModels() },
             )
             // A labelled button, not a bare +: it starts a new chat (the model then reads nothing old).
             Text(
