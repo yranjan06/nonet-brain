@@ -19,7 +19,8 @@ enum class AnswerLanguage(val id: String, val label: String, val system: String,
     HINDI("hi", "हिंदी", "Always answer in Hindi, written in the Devanagari script.", "कुछ भी पूछिए…"),
     HINGLISH(
         "hg", "Hinglish",
-        "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India.",
+        "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India. " +
+            "Use Roman letters only, never the Devanagari script, even when the question is written in Devanagari.",
         "Kuch bhi poochiye…",
     ),
     ENGLISH("en", "English", "Always answer in English.", "Ask anything…");

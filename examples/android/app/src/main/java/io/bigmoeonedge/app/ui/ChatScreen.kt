@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -205,7 +207,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         fresh?.takeIf { chat.items.size <= 2 }?.let { Text(it, style = PanelLabel, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         // With no model loaded, the status line above the bar says so and offers Models: not repeated here.
         if (chat.items.isEmpty()) {
-            Ask(Modifier.weight(1f)) { text = it }
+            Ask(lang, Modifier.weight(1f)) { text = it }
         } else {
             Messages(chat.items, chat.figures.mapValues { it.value.summary }, Modifier.weight(1f))
         }
@@ -336,9 +338,19 @@ private fun LanguageSlider(lang: AnswerLanguage, model: String, stats: Map<Strin
     }
 }
 
-/** Before the first question: the invitation in three languages, and the questions the research asked. */
+/**
+ * Questions to start with, in the chosen answer language and its script: a Devanagari question sent with
+ * Hinglish chosen pulled the answer into Devanagari (the model follows the script it reads).
+ */
+private val SUGGESTIONS = mapOf(
+    AnswerLanguage.HINDI to listOf("भारत में मानसून कैसे आता है?", "चाय कैसे बनाते हैं?", "पानी क्यों बहता है?"),
+    AnswerLanguage.HINGLISH to listOf("Bharat mein monsoon kaise aata hai?", "20,000 ki salary ka budget kaise banaun?", "Chai kaise banate hain?"),
+    AnswerLanguage.ENGLISH to listOf("How does the monsoon reach India?", "Write a short story about a cat who cooks.", "Why is the sky blue?"),
+)
+
+/** Before the first question: the invitation in three languages, and questions in the chosen language. */
 @Composable
-private fun Ask(modifier: Modifier, onPick: (String) -> Unit) {
+private fun Ask(lang: AnswerLanguage, modifier: Modifier, onPick: (String) -> Unit) {
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -349,11 +361,12 @@ private fun Ask(modifier: Modifier, onPick: (String) -> Unit) {
             Text(".", style = numeral(40), color = LiveRed)
         }
         Text("RUNS ON THIS PHONE · NO INTERNET", style = PanelLabel, modifier = Modifier.padding(bottom = 6.dp))
-        listOf(
-            "HI" to "भारत में मानसून कैसे आता है?",
-            "HG" to "20,000 ki salary ka budget kaise banaun?",
-            "EN" to "Write a short story about a cat who cooks.",
-        ).forEach { (tag, q) ->
+        val tag = when (lang) {
+            AnswerLanguage.HINDI -> "HI"
+            AnswerLanguage.HINGLISH -> "HG"
+            AnswerLanguage.ENGLISH -> "EN"
+        }
+        SUGGESTIONS.getValue(lang).forEach { q ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp).border(BorderStroke(1.dp, tokens.lineStrong), Corner)
                     .clickable { onPick(q) }.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -410,9 +423,7 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
         if (item.reasoning.isNotBlank()) Thinking(item.reasoning, live = item.streaming && item.text.isEmpty())
         when {
             item.text.isEmpty() && item.streaming -> if (item.reasoning.isBlank()) Text("…", color = tokens.muted)
-            // Plain text while it streams: laying the whole answer out as markdown again for every new
-            // token took a full core on the phone and slowed the engine beside it. Markdown once, at the end.
-            item.streaming -> Text(item.text, fontSize = 17.sp, lineHeight = 27.2.sp, color = tokens.text) // ChatMarkdown's 1.6
+            item.streaming -> StreamingAnswer(item.text)
             else -> ChatMarkdown(item.text, fontSize = 17.sp)
         }
         // While it writes, a red block where the next word lands: the one live mark in the answer.
@@ -434,6 +445,61 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
                 TextButton(onClick = { clipboard.setText(AnnotatedString(item.text)) }) { Text("Copy", fontSize = 12.sp, color = tokens.text) }
             }
         }
+    }
+}
+
+/**
+ * An answer as it streams, already formatted. Laying the whole answer out as markdown again for every
+ * token took a full core on the phone and slowed the engine beside it, and plain text showed the raw
+ * marks (** and #). So: the finished paragraphs as markdown, which Compose redraws only when a new one
+ * completes, and the paragraph being written through [streamingMarkdown], cheap enough for every token.
+ */
+@Composable
+private fun StreamingAnswer(text: String) {
+    val cut = text.lastIndexOf("\n\n")
+    val done = if (cut >= 0) text.substring(0, cut) else ""
+    val tail = if (cut >= 0) text.substring(cut + 2) else text
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (done.isNotBlank()) ChatMarkdown(done, fontSize = 17.sp)
+        if (tail.isNotEmpty()) Text(streamingMarkdown(tail), fontSize = 17.sp, lineHeight = 27.2.sp, color = tokens.text) // ChatMarkdown's 1.6
+    }
+}
+
+private val HEADING = Regex("^#{1,6}\\s+")
+private val BULLET = Regex("^\\s*[-*]\\s+")
+
+/**
+ * Light markdown for the paragraph still being written: a heading's #s and a bold run's ** are
+ * dropped and their words set semibold, a list's - or * becomes a bullet. An unclosed ** stays bold to
+ * the end of what has arrived, as it will be once the closing marks come.
+ */
+internal fun streamingMarkdown(s: String): AnnotatedString = buildAnnotatedString {
+    s.split('\n').forEachIndexed { i, raw ->
+        if (i > 0) append('\n')
+        var line = raw
+        val heading = HEADING.find(line)
+        if (heading != null) line = line.substring(heading.value.length)
+        val bullet = BULLET.find(line)
+        if (bullet != null) {
+            append("• ")
+            line = line.substring(bullet.value.length)
+        }
+        if (heading != null) pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+        var bold = false
+        var rest = line
+        while (true) {
+            val at = rest.indexOf("**")
+            if (at < 0) {
+                append(rest)
+                break
+            }
+            append(rest.substring(0, at))
+            if (bold) pop() else pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+            bold = !bold
+            rest = rest.substring(at + 2)
+        }
+        if (bold) pop()
+        if (heading != null) pop()
     }
 }
 
