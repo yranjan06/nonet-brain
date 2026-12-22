@@ -45,7 +45,7 @@
         <string>Mukta-Bold.ttf</string>
         <string>IBMPlexMono-Regular.ttf</string>
         <string>IBMPlexMono-Bold.ttf</string>
-        <string>IBMPlexMono-Medium.ttf</string>
+        <string>SpaceGrotesk-Light.ttf</string>
     </array>
     <!-- The engine serves the network only when the person turns it on in Settings; the system
          asks them once before an app reaches the local network. -->

@@ -1,6 +1,5 @@
 package io.bigmoeonedge.app.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,23 +21,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +64,7 @@ import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.ChatItem
 import io.bigmoeonedge.app.chat.LanguageFigures
 import io.bigmoeonedge.app.chat.LanguageStats
+import io.bigmoeonedge.app.data.liveTokensPerSecond
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.engine.LocalModel
 import kotlinx.coroutines.launch
@@ -77,19 +78,16 @@ data class ChatNav(
     val openMetrics: () -> Unit = {},
 )
 
-/** NoNet Brain's corners: square, as on e-paper. */
-private val Square = RoundedCornerShape(2.dp)
-
 /** Fast is the small dense model, Smart the 8B mixture of experts: recognised by their file names. */
 private fun isFast(m: LocalModel) = m.name.startsWith("LFM2-350M", ignoreCase = true)
 private fun isSmart(m: LocalModel) = m.name.contains("LFM2.5-8B", ignoreCase = true)
 
 /**
- * The chat, as NoNet Brain's design draws it: the Fast/Smart switch, a strip with the engine's live
- * speed and cache figures (tap for the Engine screen), the answer language with each language's own
- * measured figures, the conversation, and the composer. One conversation at a time; + starts a new one.
+ * The chat, in NoNet Brain's "Braun paper" look: the mark and the Fast/Smart slide switch; a panel of
+ * live figures whose ticks are the newest tokens (each as tall as what it read from flash, the one
+ * being written red); the answer language as a three-stop slider with each language's own figures;
+ * the conversation; and the composer with its one red button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     val chat by Chat.state.collectAsStateWithLifecycle()
@@ -114,6 +112,11 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     val fast = local.firstOrNull(::isFast)
     val smart = local.firstOrNull(::isSmart)
     val loadedPath = engine.info?.model?.path
+    val smartOn = when {
+        smart != null && loadedPath == smart.path -> true
+        fast != null && loadedPath == fast.path -> false
+        else -> null
+    }
 
     fun send() {
         val prompt = text.trim()
@@ -125,135 +128,156 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         if (chat.system != l.system) Chat.setSystem(l.system) { ok -> if (ok) go() } else go()
     }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { BrandMark() },
-                actions = {
-                    ModeSwitch(
-                        fastOn = fast != null && loadedPath == fast.path,
-                        smartOn = smart != null && loadedPath == smart.path,
-                        enabled = !engine.loading && !chat.running,
-                        onFast = { if (fast == null) nav.openModels() else scope.launch { Engine.load(fast.path) } },
-                        onSmart = { if (smart == null) nav.openModels() else scope.launch { Engine.load(smart.path) } },
-                    )
-                    IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = "New chat") }
-                },
-                colors = shellTopBarColors(),
+    Column(modifier.fillMaxSize().background(tokens.bg).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrandMark()
+            Spacer(Modifier.weight(1f))
+            BraunSwitch(
+                left = "FAST", right = "SMART", rightOn = smartOn,
+                enabled = !engine.loading && !chat.running,
+                onLeft = { if (fast == null) nav.openModels() else scope.launch { Engine.load(fast.path) } },
+                onRight = { if (smart == null) nav.openModels() else scope.launch { Engine.load(smart.path) } },
             )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            EngineStrip(modelName, engine.live.avgTokensPerSecond, engine.live.cacheHitPct, engine.loading, nav.openMetrics)
-            LanguageRow(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
-            if (engine.info?.model == null && !engine.loading) {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No model is loaded.", fontWeight = FontWeight.Medium)
-                    TextButton(onClick = nav.openModels) { Text("Models") }
-                }
-            }
-            Messages(chat.items, chat.figures.mapValues { it.value.summary }, Modifier.weight(1f))
-            chat.error?.let { e ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(e, color = tokens.err, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { Chat.clearError() }) { Text("OK") }
-                }
-            }
-            Composer(
-                text = text,
-                placeholder = lang.placeholder,
-                running = chat.running,
-                canSend = engine.info?.model != null && !engine.loading,
-                onText = { text = it },
-                onSend = ::send,
-                onStop = { Chat.stop() },
-            )
+            IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = "New chat", tint = tokens.text) }
         }
-    }
-}
-
-@Composable
-private fun ModeSwitch(fastOn: Boolean, smartOn: Boolean, enabled: Boolean, onFast: () -> Unit, onSmart: () -> Unit) {
-    Row(Modifier.border(BorderStroke(1.5.dp, tokens.onShell), Square)) {
-        SegButton("Fast", fastOn, enabled, onFast)
-        SegButton("Smart", smartOn, enabled, onSmart)
-    }
-}
-
-@Composable
-private fun SegButton(label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    // Selected is inverted, as on an e-reader; the change is a short ink fade, not a jump.
-    val bg by animateColorAsState(if (on) tokens.onShell else Color.Transparent, tween(220), label = "seg-bg")
-    val fg by animateColorAsState(if (on) tokens.shell else tokens.onShell, tween(220), label = "seg-fg")
-    Box(
-        Modifier
-            .background(bg)
-            .clickable(enabled = enabled && !on, onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = fg, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-    }
-}
-
-/** The engine's line: the loaded model and the live speed and cache figures; a tap opens the Engine screen. */
-@Composable
-private fun EngineStrip(model: String, tokS: Double, hitPct: Double, loading: Boolean, onOpen: () -> Unit) {
-    // The live speed eases between readings instead of flickering token by token.
-    val shownTokS by animateFloatAsState(tokS.toFloat().coerceAtLeast(0f), tween(400), label = "tok-s")
-    val figures = buildList {
-        if (loading) add("loading…")
-        if (tokS > 0) add(String.format(Locale.US, "%.1f tok/s", shownTokS))
-        if (hitPct >= 0) add(String.format(Locale.US, "cache %.0f%%", hitPct))
-    }.joinToString(" · ")
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).border(BorderStroke(1.dp, tokens.lineStrong), RoundedCornerShape(0.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(model.removeSuffix(".gguf").ifEmpty { "no model" }, fontFamily = MonoFont, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        Text("$figures →", fontFamily = MonoFont, fontSize = 11.sp, maxLines = 1)
+        LivePanel(engine.live, modelName, engine.loading, chat.running, nav.openMetrics)
+        LanguageSlider(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
+        if (engine.info?.model == null && !engine.loading) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("No model is loaded.", fontSize = 14.sp, color = tokens.muted, modifier = Modifier.weight(1f))
+                TextButton(onClick = nav.openModels) { Text("Models", color = tokens.text) }
+            }
+        }
+        if (chat.items.isEmpty()) {
+            Ask(Modifier.weight(1f)) { text = it }
+        } else {
+            Messages(chat.items, chat.figures.mapValues { it.value.summary }, Modifier.weight(1f))
+        }
+        chat.error?.let { e ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(e, color = tokens.err, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { Chat.clearError() }) { Text("OK", color = tokens.text) }
+            }
+        }
+        Composer(
+            text = text,
+            placeholder = lang.placeholder,
+            running = chat.running,
+            canSend = engine.info?.model != null && !engine.loading,
+            onText = { text = it },
+            onSend = ::send,
+            onStop = { Chat.stop() },
+        )
     }
 }
 
 /**
- * The answer language, each button with that language's own figures for this model, measured on this
- * phone: words a second (what a reader gets; Hindi spends more tokens on a word) and the share of the
- * experts a word needed that were already in memory.
+ * The live panel: the newest tokens as ticks, then the speed in thin numerals beside the cache and
+ * what a token read from flash. Tapping it opens the Engine screen.
  */
 @Composable
-private fun LanguageRow(lang: AnswerLanguage, model: String, stats: Map<String, LanguageFigures>, onPick: (AnswerLanguage) -> Unit) {
-    // The figures come in as a parameter, not read from LanguageStats here: read here, a new answer's
-    // figures never redrew the row, since none of its parameters had changed.
-    val noneYet = stats.isEmpty()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        AnswerLanguage.values().forEach { l ->
-            val on = l == lang
-            val f = stats["$model|${l.id}"]
-            val figures = f?.let {
-                String.format(Locale.US, "%.1f w/s · %s", it.wordsS, if (it.hitPct >= 0) String.format(Locale.US, "%.0f%%", it.hitPct) else "–")
-            } ?: if (noneYet) "not measured" else "–"
-            val bg by animateColorAsState(if (on) tokens.text else Color.Transparent, tween(220), label = "lang-bg")
-            val fg by animateColorAsState(if (on) tokens.bg else tokens.text, tween(220), label = "lang-fg")
-            val sub by animateColorAsState(if (on) tokens.bg else tokens.muted, tween(220), label = "lang-sub")
-            Column(
-                Modifier.weight(1f)
-                    .border(BorderStroke(1.5.dp, tokens.text), Square)
-                    .background(bg)
-                    .clickable { onPick(l) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(l.label, color = fg, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                Text(figures, color = sub, fontFamily = MonoFont, fontSize = 10.sp, maxLines = 1)
+private fun LivePanel(t: io.bigmoeonedge.app.data.Telemetry, model: String, loading: Boolean, live: Boolean, onOpen: () -> Unit) {
+    val us = Locale.US
+    val streamed = t.recentReadMib.any { it > 0 }
+    val tokS = if (live) t.liveTokensPerSecond() else t.avgTokensPerSecond
+    val shownTokS by animateFloatAsState(tokS.toFloat().coerceAtLeast(0f), tween(400), label = "tok-s")
+    val mbPerTok = t.recentReadMib.takeLast(8).takeIf { it.isNotEmpty() }?.average()
+    val head = when {
+        loading -> "LOADING THE MODEL…"
+        model.isEmpty() -> "NO MODEL"
+        t.recentReadMib.isEmpty() -> "TICKS: THE NEWEST TOKENS"
+        streamed -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · MB FROM FLASH"
+        else -> "LAST ${minOf(32, t.recentReadMib.size)} TOKENS · ALL IN RAM"
+    }
+    PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).clickable(onClick = onOpen)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(head, style = PanelLabel, maxLines = 1, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiveDot(live)
+                Text(if (live) "LIVE" else "IDLE", style = PanelLabel, color = tokens.text)
+            }
+        }
+        TokenTicks(t.recentReadMib, live)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                Text(if (tokS > 0) String.format(us, "%.2f", shownTokS) else "–", style = numeral(44), color = tokens.text)
+                Text("tok/s", fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Figure(if (t.cacheHitPct >= 0) String.format(us, "%.0f%%", t.cacheHitPct) else "–", "cache", alignEnd = true)
+                Figure(mbPerTok?.let { String.format(us, "%.0f", it) } ?: "–", "MB/tok", alignEnd = true)
             }
         }
     }
 }
 
-/** The conversation: the person's messages on the right in a box, the answers as text with their figures. */
+/**
+ * The answer language as a three-stop slider: a hairline across, a dot per language, the chosen one
+ * filled; under each, that language's words a second for the loaded model, measured on this phone.
+ */
+@Composable
+private fun LanguageSlider(lang: AnswerLanguage, model: String, stats: Map<String, LanguageFigures>, onPick: (AnswerLanguage) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 56.dp).padding(top = 30.dp).height(1.dp).background(tokens.lineStrong))
+        Row(Modifier.fillMaxWidth()) {
+            AnswerLanguage.values().forEach { l ->
+                val on = l == lang
+                // The figures come in as a parameter, not read from LanguageStats here: read here, a new
+                // answer's figures never redrew the row, since none of its parameters had changed.
+                val f = stats["$model|${l.id}"]
+                val dot by animateFloatAsState(if (on) 16f else 10f, tween(220), label = "lang-dot")
+                Column(
+                    Modifier.weight(1f).heightIn(min = 64.dp)
+                        .clickable(role = Role.RadioButton) { onPick(l) }
+                        .semantics { selected = on },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(l.label, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = tokens.text)
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(dot.dp).background(if (on) tokens.text else tokens.bg, CircleShape)
+                                .border(BorderStroke(1.5.dp, tokens.text), CircleShape),
+                        )
+                    }
+                    Text(
+                        f?.let { String.format(Locale.US, "%.1f w/s", it.wordsS) } ?: "not yet",
+                        fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Before the first question: the invitation in three languages, and the questions the research asked. */
+@Composable
+private fun Ask(modifier: Modifier, onPick: (String) -> Unit) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("पूछो", fontFamily = TextFont, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, color = tokens.text)
+        Row {
+            Text("Pucho · Ask", style = numeral(40), color = tokens.text)
+            Text(".", style = numeral(40), color = LiveRed)
+        }
+        Text("RUNS ON THIS PHONE · NO INTERNET", style = PanelLabel, modifier = Modifier.padding(bottom = 6.dp))
+        listOf(
+            "HI" to "भारत में मानसून कैसे आता है?",
+            "HG" to "20,000 ki salary ka budget kaise banaun?",
+            "EN" to "Write a short story about a cat who cooks.",
+        ).forEach { (tag, q) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).border(BorderStroke(1.dp, tokens.lineStrong), Corner)
+                    .clickable { onPick(q) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(tag, fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted)
+                Text(q, fontSize = 15.sp, lineHeight = 20.sp, color = tokens.text)
+            }
+        }
+    }
+}
+
+/** The conversation: the person's messages on the right in a hairline bubble, the answers as text with their figures. */
 @Composable
 private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONObject>, modifier: Modifier) {
     val list = rememberLazyListState()
@@ -267,21 +291,21 @@ private fun Messages(items: List<ChatItem>, figures: Map<String, org.json.JSONOb
     }
     // A new message from the person always brings the end into view.
     LaunchedEffect(items.count { it.kind == ChatItem.KIND_USER }) { follow = true }
-    LazyColumn(modifier.fillMaxWidth().padding(horizontal = 16.dp), state = list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Spacer(Modifier.height(8.dp)) }
+    LazyColumn(modifier.fillMaxWidth().padding(horizontal = 20.dp), state = list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Spacer(Modifier.height(4.dp)) }
         items(items, key = { it.id }) { item ->
             // A new message fades and slides in; reordering never happens, so only appearance animates.
             Box(Modifier.animateItem(fadeInSpec = tween(260), placementSpec = null, fadeOutSpec = null)) {
-            when (item.kind) {
-                ChatItem.KIND_USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    Text(
-                        item.text, fontSize = 16.sp,
-                        modifier = Modifier.widthIn(max = 300.dp).border(BorderStroke(1.5.dp, tokens.text), Square).padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
+                when (item.kind) {
+                    ChatItem.KIND_USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            item.text, fontSize = 15.sp, lineHeight = 22.sp, color = tokens.text,
+                            modifier = Modifier.widthIn(max = 290.dp).border(BorderStroke(1.dp, tokens.lineStrong), BubbleCorner).padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                    ChatItem.KIND_ASSISTANT -> Answer(item, figures[item.id])
+                    else -> Text(item.text, fontSize = 12.sp, color = if (item.level == "error") tokens.err else tokens.muted)
                 }
-                ChatItem.KIND_ASSISTANT -> Answer(item, figures[item.id])
-                else -> Text(item.text, fontSize = 12.sp, color = if (item.level == "error") tokens.err else tokens.muted)
-            }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
@@ -298,14 +322,14 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
             item.text.isEmpty() && item.streaming -> if (item.reasoning.isBlank()) Text("…", color = tokens.muted)
             // Plain text while it streams: laying the whole answer out as markdown again for every new
             // token took a full core on the phone and slowed the engine beside it. Markdown once, at the end.
-            item.streaming -> Text(item.text, fontSize = 17.sp, lineHeight = 27.2.sp) // ChatMarkdown's 1.6
+            item.streaming -> Text(item.text, fontSize = 17.sp, lineHeight = 27.2.sp, color = tokens.text) // ChatMarkdown's 1.6
             else -> ChatMarkdown(item.text, fontSize = 17.sp)
         }
-        // While it writes, a blinking ink block where the next word lands.
+        // While it writes, a red block where the next word lands: the one live mark in the answer.
         if (item.streaming) {
             val blink = rememberInfiniteTransition(label = "cursor")
-            val alpha by blink.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cursor-alpha")
-            Box(Modifier.size(width = 9.dp, height = 18.dp).alpha(alpha).background(tokens.text))
+            val alpha by blink.animateFloat(1f, 0.15f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cursor-alpha")
+            Box(Modifier.size(width = 8.dp, height = 18.dp).alpha(alpha).background(LiveRed))
         }
         val a = summary?.let { AnswerFigures.of(it, item.text) }
         if (!item.streaming && a != null) {
@@ -317,7 +341,7 @@ private fun Answer(item: ChatItem, summary: org.json.JSONObject?) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(parts.joinToString(" · "), fontFamily = MonoFont, fontSize = 11.sp, color = tokens.muted, modifier = Modifier.weight(1f))
-                TextButton(onClick = { clipboard.setText(AnnotatedString(item.text)) }) { Text("Copy", fontSize = 12.sp) }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(item.text)) }) { Text("Copy", fontSize = 12.sp, color = tokens.text) }
             }
         }
     }
@@ -332,12 +356,12 @@ private fun Thinking(reasoning: String, live: Boolean) {
     var open by remember { mutableStateOf(false) }
     val words = reasoning.trim().split(Regex("\\s+")).size
     Column(
-        Modifier.fillMaxWidth().border(BorderStroke(1.dp, tokens.lineStrong), Square)
-            .clickable(enabled = !live) { open = !open }.padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().border(BorderStroke(1.dp, tokens.line), SheetCorner)
+            .clickable(enabled = !live) { open = !open }.padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val head = if (live) "THINKING · $words words" else "THOUGHT · $words words · ${if (open) "hide" else "show"}"
-        Text(head, fontFamily = MonoFont, fontSize = 10.sp, color = tokens.muted)
+        Text(head, style = PanelLabel)
         if (live) Text(reasoning.trim().takeLast(LIVE_CHARS), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted, maxLines = 6)
         else if (open) Text(reasoning.trim(), fontSize = 13.sp, lineHeight = 19.sp, color = tokens.muted)
     }
@@ -346,6 +370,7 @@ private fun Thinking(reasoning: String, live: Boolean) {
 /** How much of the newest reasoning shows while it streams: a few lines, not the whole trace. */
 private const val LIVE_CHARS = 360
 
+/** The field, pill-ended, and the one red button: an arrow to send, a square to stop. */
 @Composable
 private fun Composer(
     text: String,
@@ -357,24 +382,31 @@ private fun Composer(
     onStop: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         OutlinedTextField(
-            value = text, onValueChange = onText, placeholder = { Text(placeholder) },
-            shape = Square, maxLines = 5, modifier = Modifier.weight(1f),
+            value = text, onValueChange = onText, placeholder = { Text(placeholder, color = tokens.muted) },
+            shape = Corner, maxLines = 5, modifier = Modifier.weight(1f),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = tokens.text, unfocusedBorderColor = tokens.lineStrong,
+                focusedTextColor = tokens.text, unfocusedTextColor = tokens.text, cursorColor = tokens.text,
+            ),
         )
-        // Material's 24 dp side padding left a 72 dp button too little room, and the label wrapped
-        // ("Sen d"): a narrower padding and one line.
-        val pad = PaddingValues(horizontal = 8.dp)
-        val size = Modifier.size(width = 76.dp, height = 52.dp)
-        if (running) {
-            OutlinedButton(onClick = onStop, shape = Square, contentPadding = pad, modifier = size) { Text("Stop", maxLines = 1, softWrap = false) }
-        } else {
-            Button(onClick = onSend, enabled = canSend && text.isNotBlank(), shape = Square, colors = primaryButtonColors(), contentPadding = pad, modifier = size) {
-                Text("Send", maxLines = 1, softWrap = false)
-            }
+        val active = running || (canSend && text.isNotBlank())
+        val label = if (running) "Stop the answer" else "Send"
+        Box(
+            Modifier.size(52.dp).background(if (active) LiveRed else tokens.line, CircleShape)
+                .clickable(enabled = active, role = Role.Button) { if (running) onStop() else onSend() }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (running) Box(Modifier.size(14.dp).background(Color.White, SmallCornerTiny))
+            else Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = if (active) Color.White else tokens.muted, modifier = Modifier.size(28.dp))
         }
     }
 }
+
+/** The stop square's slight rounding. */
+private val SmallCornerTiny = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)

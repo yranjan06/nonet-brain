@@ -20,4 +20,4 @@ val CapsFont = FontFamily(Font(R.font.mukta_medium, FontWeight(500), FontStyle.N
 val MonoFont = FontFamily(Font(R.font.ibm_plex_mono_regular, FontWeight(400), FontStyle.Normal), Font(R.font.ibm_plex_mono_bold, FontWeight(700), FontStyle.Normal))
 
 /** The one measured figure a view shows large (the speed): figures only, never words. */
-val ReadoutFont = FontFamily(Font(R.font.ibm_plex_mono_medium, FontWeight(500), FontStyle.Normal))
+val ReadoutFont = FontFamily(Font(R.font.space_grotesk_light, FontWeight(300), FontStyle.Normal))

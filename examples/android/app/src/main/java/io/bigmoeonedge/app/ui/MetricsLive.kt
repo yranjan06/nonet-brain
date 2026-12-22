@@ -59,8 +59,9 @@ internal fun LiveCard() {
     val engine by Engine.state.collectAsStateWithLifecycle()
     val t = engine.live
     val loc = Locale.US
-    ElevatedCard(Modifier.fillMaxWidth().padding(12.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    PanelCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+        Text("WHERE THE TIME WENT", style = PanelLabel)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val model = engine.info?.model
             if (model == null) {
                 Text(Words.t("metrics.noModel"), fontWeight = FontWeight.Medium)
@@ -106,9 +107,10 @@ internal fun LiveCard() {
                 val split = TurnFigures.timeShares(last)
                 if (split.isNotEmpty()) {
                     Text(Words.t("metrics.split"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    // Ink shades that differ in lightness: compute darkest, then the disk wait, then the rest.
                     val colours = mapOf(
-                        "compute" to MaterialTheme.colorScheme.primary, "disk" to MaterialTheme.colorScheme.tertiary,
-                        "mgmt" to MaterialTheme.colorScheme.secondary, "other" to MaterialTheme.colorScheme.outline,
+                        "compute" to tokens.text, "disk" to tokens.muted,
+                        "mgmt" to tokens.line, "other" to tokens.line,
                     )
                     val labels = mapOf(
                         "compute" to Words.t("metrics.split.compute"), "disk" to Words.t("metrics.split.disk"),
@@ -153,7 +155,7 @@ internal fun LiveCard() {
 private fun ShareRow(label: String, pct: Int, color: Color) {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, fontSize = 12.sp, modifier = Modifier.width(112.dp))
-        LinearProgressIndicator(progress = { pct / 100f }, color = color, modifier = Modifier.weight(1f).height(8.dp))
+        LinearProgressIndicator(progress = { pct / 100f }, color = color, trackColor = tokens.hover, modifier = Modifier.weight(1f).height(8.dp))
         Text("$pct%", fontSize = 12.sp, modifier = Modifier.width(40.dp))
     }
 }

@@ -14,18 +14,31 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.HorizontalDivider
 import io.bigmoeonedge.app.ui.tokens
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.bigmoeonedge.app.ui.MonoFont
+import io.bigmoeonedge.app.ui.TabMark
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,7 +94,8 @@ class MainActivity : ComponentActivity() {
         // The engine is started in onStart, which follows every onCreate.
         setContent {
             val theme by AppPrefs.theme(this).collectAsStateWithLifecycle()
-            BmoeTheme(AppPrefs.paletteFor(theme, isSystemInDarkTheme())) {
+            // NoNet Brain is paper and ink whatever the system theme: the look was designed light only.
+            BmoeTheme(AppPrefs.paletteFor(theme, systemDark = false)) {
                 Surface(color = MaterialTheme.colorScheme.background) { Root() }
             }
         }
@@ -179,21 +193,28 @@ private fun Root() {
             // The status line sits on every screen, above the bar a thumb reaches: one place, one look.
             if (!typing) Column {
                 EngineStatusLine(onChat = screen == Screen.CHAT, onOpenModels = { screen = Screen.MODELS }, onOpenSetting = openSetting)
-                // The bar is paper with a hairline above it; the current screen is inverted, as on an e-reader.
-                HorizontalDivider(color = tokens.text, thickness = 1.dp)
-                NavigationBar(containerColor = tokens.bg, tonalElevation = 0.dp) {
+                // The bar is paper with a hairline above it; the screens in mono caps, the current one
+                // marked by a short rule beneath, as the line-art panels mark a tab.
+                HorizontalDivider(color = tokens.lineStrong, thickness = 1.dp)
+                Row(Modifier.fillMaxWidth().background(tokens.bg).navigationBarsPadding().height(56.dp)) {
                     Screen.values().forEach { s ->
-                        val icon = s.icon ?: return@forEach
-                        NavigationBarItem(
-                            selected = screen.barItem == s,
-                            onClick = { screen = s },
-                            icon = { Icon(icon, contentDescription = s.label) },
-                            label = { Text(s.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = tokens.bg, selectedTextColor = tokens.text, indicatorColor = tokens.text,
-                                unselectedIconColor = tokens.muted, unselectedTextColor = tokens.muted,
-                            ),
-                        )
+                        if (s.icon == null) return@forEach
+                        val on = screen.barItem == s
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .clickable(role = Role.Tab) { screen = s }
+                                .semantics { selected = on },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                s.label.uppercase(), fontFamily = MonoFont, fontSize = 11.sp, letterSpacing = 1.5.sp,
+                                fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                                color = if (on) tokens.text else tokens.muted,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            TabMark(on)
+                        }
                     }
                 }
             }

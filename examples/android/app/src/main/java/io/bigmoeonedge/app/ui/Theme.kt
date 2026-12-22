@@ -124,19 +124,19 @@ private val UiTypography = Typography().let { t ->
 }
 
 /** The corner of every control: buttons, chips, badges, fields. Round-ended, echoing the mark's pins. */
-val Corner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
+val Corner = RoundedCornerShape(26.dp) // NoNet Brain (Braun paper): pill-ended controls
 
 /** The corner of a small part: a cell of a menu, a photo's frame, an inner box. */
-val SmallCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
+val SmallCorner = RoundedCornerShape(12.dp)
 
 /** The corner of a sheet: an answer, a card, the composer, a dialog. Framed by [sheetBorder]. */
-val SheetCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
+val SheetCorner = RoundedCornerShape(22.dp) // NoNet Brain (Braun paper): hairline cards with wide corners
 
 /** The person's message: a sheet's corner, in the bubble colours. */
-val BubbleCorner = RoundedCornerShape(2.dp) // NoNet Brain: square corners, as on e-paper
+val BubbleCorner = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
 
 /** The hairline that frames a sheet. */
-val sheetBorder: BorderStroke @Composable get() = BorderStroke(1.dp, tokens.line)
+val sheetBorder: BorderStroke @Composable get() = BorderStroke(1.dp, tokens.lineStrong)
 
 private val UiShapes = Shapes(
     extraSmall = SmallCorner,
@@ -178,6 +178,18 @@ fun BmoeTheme(palette: Palette, content: @Composable () -> Unit) {
 
 /** The tokens of the palette drawn now, for what Material's colour roles do not name. */
 val tokens: PaletteTokens @Composable get() = LocalPalette.current.tokens
+
+/**
+ * The one red, Braun's: only for what is live (the token being written, its figures, the send and
+ * stop button). The palette's seal; everything else is ink on paper.
+ */
+val LiveRed: Color @Composable get() = tokens.seal
+
+/** Labels in mono caps, as the measurements read on a Braun panel. */
+val PanelLabel: TextStyle @Composable get() = TextStyle(fontFamily = MonoFont, fontSize = 10.sp, letterSpacing = 1.sp, color = tokens.muted)
+
+/** The big thin numerals of a measured figure (Space Grotesk Light). */
+fun numeral(size: Int): TextStyle = TextStyle(fontFamily = ReadoutFont, fontWeight = FontWeight(300), fontSize = size.sp, lineHeight = size.sp, letterSpacing = (-0.03).em, fontFeatureSettings = "tnum")
 
 /** A figure the engine reports: digits of one width, so a live value does not jitter. */
 val FigureStyle: TextStyle @Composable get() = TextStyle(fontFamily = TextFont, fontSize = 14.sp, fontFeatureSettings = "tnum")

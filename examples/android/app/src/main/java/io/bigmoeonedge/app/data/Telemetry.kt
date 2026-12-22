@@ -27,6 +27,12 @@ data class Telemetry(
     // means a throttled/preempted core. 0 when the platform can't measure them.
     var majflt: Double = 0.0,
     var cpuMs: Double = 0.0,
+    // What this token read from flash (MiB): the experts it needed that were not in memory. Zero on a
+    // model that runs from memory. NoNet Brain draws the last tokens' reads as a row of ticks.
+    var tokenReadMib: Double = 0.0,
+    // The newest tokens of this answer, oldest first: what each read from flash, and its wall time.
+    var recentReadMib: List<Double> = emptyList(),
+    var recentWallMs: List<Double> = emptyList(),
     // What the CPU figures are read against, from the loaded model in `/api/info` when the token
     // arrived: the compute threads (the compute bar) and every thread busy in a decode (CPU busy).
     // 0 when unknown, which leaves the compute bar empty rather than guessed.
@@ -193,6 +199,18 @@ fun Telemetry.applyToken(o: JSONObject): Telemetry = apply {
     cacheHitPct = o.optDouble("cache_hit_pct", -1.0)
     majflt = o.optDouble("majflt", 0.0)
     cpuMs = o.optDouble("cpu_ms", 0.0)
+    tokenReadMib = o.optDouble("read_mib", 0.0).coerceAtLeast(0.0)
+    recentReadMib = (recentReadMib + tokenReadMib).takeLast(RECENT_TOKENS)
+    recentWallMs = (recentWallMs + wallMs).takeLast(RECENT_TOKENS)
+}
+
+/** How many of the newest tokens [Telemetry.recentReadMib] and [Telemetry.recentWallMs] keep. */
+const val RECENT_TOKENS = 48
+
+/** Tokens a second over the newest [n] tokens, from their own wall times; -1 before there are any. */
+fun Telemetry.liveTokensPerSecond(n: Int = 8): Double {
+    val w = recentWallMs.takeLast(n).filter { it > 0 }
+    return if (w.isEmpty()) -1.0 else 1000.0 * w.size / w.sum()
 }
 
 /** The run averages of one `done` event, applied to [t]. */

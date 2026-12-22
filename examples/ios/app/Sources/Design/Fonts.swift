@@ -24,7 +24,7 @@ enum Faces {
         Face(role: .caps, name: "Mukta-SemiBold", weight: 600, italic: false),
         Face(role: .mono, name: "IBMPlexMono-Regular", weight: 400, italic: false),
         Face(role: .mono, name: "IBMPlexMono-Bold", weight: 700, italic: false),
-        Face(role: .readout, name: "IBMPlexMono-Medium", weight: 500, italic: false)
+        Face(role: .readout, name: "SpaceGrotesk-Light", weight: 300, italic: false)
     ]
 
     /// The face of a role nearest to a weight, upright or italic.
