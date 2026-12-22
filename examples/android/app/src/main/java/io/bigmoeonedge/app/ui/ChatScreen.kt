@@ -62,6 +62,7 @@ import io.bigmoeonedge.app.chat.AnswerFigures
 import io.bigmoeonedge.app.chat.AnswerLanguage
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.ChatItem
+import io.bigmoeonedge.app.chat.LanguageFigures
 import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.engine.LocalModel
@@ -97,16 +98,15 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     val scope = rememberCoroutineScope()
     var lang by remember { mutableStateOf(LanguageStats.language()) }
     var text by rememberSaveable { mutableStateOf("") }
-    // The language each answer was asked in, so its figures count for that language.
-    var askedIn by remember { mutableStateOf(lang) }
-    // Answers already counted: the ones on screen when the chat opened are history, not new figures.
-    val counted = remember { mutableSetOf<String>().apply { addAll(chat.figures.keys) } }
+    // Answers already counted, and the language each was asked in, are kept by LanguageStats: the ones on
+    // screen the first time the chat shows are history, not new figures.
+    remember { LanguageStats.markHistory(chat.figures.keys) }
     val modelName = engine.info?.model?.name.orEmpty()
     LaunchedEffect(chat.figures.keys) {
         for ((id, f) in chat.figures) {
-            if (!counted.add(id)) continue
+            if (!LanguageStats.firstTime(id)) continue
             val answer = chat.items.firstOrNull { it.id == id }?.text.orEmpty()
-            AnswerFigures.of(f.summary, answer)?.let { LanguageStats.add(modelName, askedIn, it) }
+            AnswerFigures.of(f.summary, answer)?.let { LanguageStats.add(modelName, LanguageStats.askedIn, it) }
         }
     }
 
@@ -119,7 +119,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         val prompt = text.trim()
         if (prompt.isEmpty() || chat.running) return
         val l = lang
-        askedIn = l
+        LanguageStats.askedIn = l
         // The language is asked for in the conversation's own system prompt, set before the message goes.
         val go = { Chat.send(prompt, think = false) { ok -> if (ok) text = "" } }
         if (chat.system != l.system) Chat.setSystem(l.system) { ok -> if (ok) go() } else go()
@@ -146,7 +146,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             EngineStrip(modelName, engine.live.avgTokensPerSecond, engine.live.cacheHitPct, engine.loading, nav.openMetrics)
-            LanguageRow(lang, modelName, stats.isEmpty()) { l -> lang = l; LanguageStats.setLanguage(l) }
+            LanguageRow(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
             if (engine.info?.model == null && !engine.loading) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No model is loaded.", fontWeight = FontWeight.Medium)
@@ -224,11 +224,14 @@ private fun EngineStrip(model: String, tokS: Double, hitPct: Double, loading: Bo
  * experts a word needed that were already in memory.
  */
 @Composable
-private fun LanguageRow(lang: AnswerLanguage, model: String, noneYet: Boolean, onPick: (AnswerLanguage) -> Unit) {
+private fun LanguageRow(lang: AnswerLanguage, model: String, stats: Map<String, LanguageFigures>, onPick: (AnswerLanguage) -> Unit) {
+    // The figures come in as a parameter, not read from LanguageStats here: read here, a new answer's
+    // figures never redrew the row, since none of its parameters had changed.
+    val noneYet = stats.isEmpty()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         AnswerLanguage.values().forEach { l ->
             val on = l == lang
-            val f = LanguageStats.of(model, l)
+            val f = stats["$model|${l.id}"]
             val figures = f?.let {
                 String.format(Locale.US, "%.1f w/s · %s", it.wordsS, if (it.hitPct >= 0) String.format(Locale.US, "%.0f%%", it.hitPct) else "–")
             } ?: if (noneYet) "not measured" else "–"

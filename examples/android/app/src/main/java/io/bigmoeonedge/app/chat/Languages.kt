@@ -107,6 +107,27 @@ object LanguageStats {
         prefs?.edit()?.putString("lang", l.id)?.apply()
     }
 
+    // Which answers are counted, and the language the newest question was asked in, live here and not in
+    // the chat screen: an answer that finishes while the Engine screen is open was taken for history
+    // when the chat came back, and never counted.
+    private val counted = mutableSetOf<String>()
+    private var historyMarked = false
+
+    /** The language the newest question was asked in: its answer's figures count for it. */
+    @Volatile var askedIn: AnswerLanguage = AnswerLanguage.HINDI
+
+    /** The answers on screen the first time the chat shows: history, not new figures. Once per launch. */
+    @Synchronized
+    fun markHistory(ids: Collection<String>) {
+        if (historyMarked) return
+        historyMarked = true
+        counted.addAll(ids)
+    }
+
+    /** True the first time [id] is seen: its figures are then to be added. */
+    @Synchronized
+    fun firstTime(id: String): Boolean = counted.add(id)
+
     fun of(model: String, l: AnswerLanguage): LanguageFigures? = _all.value["$model|${l.id}"]
 
     /** The models that have figures, in the order they were first measured. */

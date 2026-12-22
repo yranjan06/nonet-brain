@@ -243,7 +243,10 @@ class EngineService : Service() {
                 if (watcher == null) watcher = scope.launch { follow() }
             }
             else -> {
-                startForeground(NOTIF_ID, notification("Starting the engine…"))
+                // The app asks for the engine every time it comes to the front: a running engine keeps
+                // the line it shows, rather than reading "Starting" until its state next changes.
+                val running = server?.process?.isAlive == true
+                startForeground(NOTIF_ID, notification(if (running) statusText(Engine.current) else "Starting the engine…"))
                 lifecycle { startServer() }
                 if (watcher == null) watcher = scope.launch { follow() }
             }
@@ -285,18 +288,21 @@ class EngineService : Service() {
         Engine.state.map { Triple(it.serverUp, it.info?.state, it.info?.generating == true) }
             .distinctUntilChanged()
             .collect { (up, state, generating) ->
-                val text = when {
-                    !up -> "Engine not running"
-                    generating -> "Generating…"
-                    state == "planning" -> "Measuring the phone…"
-                    state == "loading" -> "Loading model…"
-                    state == "ready" -> "Model ready"
-                    state == "error" -> "Engine error"
-                    else -> "Engine ready"
-                }
-                runCatching { notify(text) }
+                runCatching { notify(statusText(up, state, generating)) }
                 if (generating) acquireWake() else releaseWake()
             }
+    }
+
+    private fun statusText(e: EngineUi) = statusText(e.serverUp, e.info?.state, e.info?.generating == true)
+
+    private fun statusText(up: Boolean, state: String?, generating: Boolean) = when {
+        !up -> "Engine not running"
+        generating -> "Generating…"
+        state == "planning" -> "Measuring the phone…"
+        state == "loading" -> "Loading model…"
+        state == "ready" -> "Model ready"
+        state == "error" -> "Engine error"
+        else -> "Engine ready"
     }
 
     @Synchronized
