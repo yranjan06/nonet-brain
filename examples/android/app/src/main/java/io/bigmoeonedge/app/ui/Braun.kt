@@ -71,22 +71,32 @@ fun BraunSwitch(left: String, right: String, rightOn: Boolean?, enabled: Boolean
         false -> "$left is on. Switch to $right"
         null -> "Choose $left or $right"
     }
+    // Each label picks its own side and the track flips to the other: with no side on yet (nothing
+    // loaded), a tap on the left label must not pick the right one.
     Row(
-        Modifier.heightIn(min = 44.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { if (rightOn == true) onLeft() else onRight() }
-            .semantics { contentDescription = label }
-            .padding(horizontal = 4.dp),
+        Modifier.heightIn(min = 44.dp).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(left, style = PanelLabel, color = if (rightOn == false) tokens.text else tokens.muted, fontWeight = if (rightOn == false) FontWeight.Medium else FontWeight.Normal)
-        Box(Modifier.size(width = 44.dp, height = 22.dp).border(BorderStroke(1.5.dp, tokens.text), RoundedCornerShape(11.dp))) {
+        Text(
+            left, style = PanelLabel, color = if (rightOn == false) tokens.text else tokens.muted,
+            fontWeight = if (rightOn == false) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.clickable(enabled = enabled && rightOn != false, role = Role.Button) { onLeft() }.padding(horizontal = 6.dp, vertical = 14.dp),
+        )
+        Box(
+            Modifier.clickable(enabled = enabled, role = Role.Switch) { if (rightOn == true) onLeft() else onRight() }
+                .padding(vertical = 11.dp).size(width = 44.dp, height = 22.dp)
+                .border(BorderStroke(1.5.dp, tokens.text), RoundedCornerShape(11.dp)),
+        ) {
             Box(
                 Modifier.padding(2.dp).offset(x = 22.dp * knob).size(15.dp).alpha(if (rightOn == null) 0.3f else 1f)
                     .background(tokens.text, CircleShape).align(Alignment.CenterStart),
             )
         }
-        Text(right, style = PanelLabel, color = if (rightOn == true) tokens.text else tokens.muted, fontWeight = if (rightOn == true) FontWeight.Medium else FontWeight.Normal)
+        Text(
+            right, style = PanelLabel, color = if (rightOn == true) tokens.text else tokens.muted,
+            fontWeight = if (rightOn == true) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.clickable(enabled = enabled && rightOn != true, role = Role.Button) { onRight() }.padding(horizontal = 6.dp, vertical = 14.dp),
+        )
     }
 }
 

@@ -31,6 +31,7 @@ import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.LanguageFigures
 import io.bigmoeonedge.app.chat.LanguageStats
 import io.bigmoeonedge.app.data.liveTokensPerSecond
+import io.bigmoeonedge.app.engine.BigCores
 import io.bigmoeonedge.app.engine.Engine
 import java.util.Locale
 
@@ -58,10 +59,12 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     Column(modifier.fillMaxSize().background(tokens.bg).statusBarsPadding().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
             Text("Engine", style = numeral(40), color = tokens.text)
-            Text(
-                (model?.name?.removeSuffix(".gguf") ?: "no model") + if (model != null) "  ·  " + (if (model.streaming) "EXPERTS FROM FLASH" else "ALL IN MEMORY") else "",
-                style = PanelLabel, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
-            )
+            Text(model?.name?.removeSuffix(".gguf") ?: "no model", style = PanelLabel, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            if (model != null) {
+                // The cores the engine was started on (BigCores), read from this phone, not assumed.
+                val cores = BigCores.list().let { c -> if (c.isEmpty()) "" else " · ON CORES ${c.first()}–${c.last()}" }
+                Text((if (model.streaming) "EXPERTS FROM FLASH" else "ALL IN MEMORY") + cores, style = PanelLabel, maxLines = 1)
+            }
         }
         HorizontalDivider(color = tokens.lineStrong, thickness = 1.dp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
 

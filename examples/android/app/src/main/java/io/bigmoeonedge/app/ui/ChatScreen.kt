@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -142,12 +144,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         }
         LivePanel(engine.live, modelName, engine.loading, chat.running, nav.openMetrics)
         LanguageSlider(lang, modelName, stats) { l -> lang = l; LanguageStats.setLanguage(l) }
-        if (engine.info?.model == null && !engine.loading) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("No model is loaded.", fontSize = 14.sp, color = tokens.muted, modifier = Modifier.weight(1f))
-                TextButton(onClick = nav.openModels) { Text("Models", color = tokens.text) }
-            }
-        }
+        // With no model loaded, the status line above the bar says so and offers Models: not repeated here.
         if (chat.items.isEmpty()) {
             Ask(Modifier.weight(1f)) { text = it }
         } else {
@@ -252,7 +249,10 @@ private fun LanguageSlider(lang: AnswerLanguage, model: String, stats: Map<Strin
 /** Before the first question: the invitation in three languages, and the questions the research asked. */
 @Composable
 private fun Ask(modifier: Modifier, onPick: (String) -> Unit) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text("पूछो", fontFamily = TextFont, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, color = tokens.text)
         Row {
             Text("Pucho · Ask", style = numeral(40), color = tokens.text)
