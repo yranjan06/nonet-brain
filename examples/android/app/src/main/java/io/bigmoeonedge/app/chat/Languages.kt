@@ -25,8 +25,11 @@ enum class AnswerLanguage(val id: String, val label: String, val system: String,
     HINDI("hi", "हिंदी", "Always answer in Hindi, written in the Devanagari script." + BRIEF, "कुछ भी पूछिए…"),
     HINGLISH(
         "hg", "Hinglish",
-        "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India. " +
-            "Use Roman letters only, never the Devanagari script, even when the question is written in Devanagari." + BRIEF,
+        // Kept plain. Tried on the phone (22 Dec) and dropped: "Roman letters only, never Devanagari" made
+        // the model argue with itself in English before answering; an example sentence leaked its topic
+        // into every answer. A question typed in Devanagari still gets a Devanagari answer (the model
+        // follows the script it reads), so Hinglish suggests questions in Roman letters.
+        "Always answer in Hinglish: Hindi written in the Roman (English) alphabet, mixed with English words, the way people text in India." + BRIEF,
         "Kuch bhi poochiye…",
     ),
     ENGLISH("en", "English", "Always answer in English." + BRIEF, "Ask anything…");
