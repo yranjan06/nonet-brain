@@ -128,6 +128,13 @@ The same as BigMoeOnEdge: see [README.bigmoeonedge.md](README.bigmoeonedge.md) a
 workflow compiles and tests the Kotlin on every push, and the `ci` workflow (Actions → ci → Run
 workflow) builds the APK.
 
+## How this was built
+
+I am building this app with the help of an AI coding agent. The agent wrote much of the code this fork
+adds or changes; I decide what the app should do and how it should look, and I test it on my own phone.
+The engine underneath is BigMoeOnEdge's work, see the credits below. If something is wrong, please open
+an issue.
+
 ## Credits and licence
 
 - **Engine:** [BigMoeOnEdge](https://github.com/Helldez/BigMoeOnEdge) by Helldez, Apache-2.0. Its
